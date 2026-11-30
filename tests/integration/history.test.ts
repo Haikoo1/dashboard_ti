@@ -3,10 +3,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { HISTORY_DEFAULT_DIRECTION, parseHistoryFilters, type HistoryFilters } from "@/modules/history/domain/filters";
+import { getTicketHistory } from "@/modules/history/queries/detail";
 import { listHistory } from "@/modules/history/queries/list";
 import {
   assignTicket,
   cancelTicket,
+  changeTicketPriority,
   changeTicketStatus,
   concludeTicket,
   createTicket,
@@ -154,5 +156,62 @@ describe("listagem histórica", () => {
     expect(p9.page).toBe(2);
     expect(p9.items).toHaveLength(6);
     expect(new Set([...p1.items, ...p9.items].map((i) => i.id)).size).toBe(26);
+  });
+});
+
+describe("detalhe histórico", () => {
+  it("trajetória do PR transferido: responsáveis, motivo e resultado", async () => {
+    const h = (await getTicketHistory(db, t.computador.number, at(200), { role: "TECNICO" }))!;
+    expect(h.assignments.entries.map((e) => [e.kind, e.from, e.to, e.reason])).toEqual([
+      ["inicial", null, "Tecnico Um", null],
+      ["transferencia", "Tecnico Um", "Tecnico Dois", "Especialista"],
+    ]);
+    expect(h.assignments.stints.map((s) => [s.name, s.minutes])).toEqual([
+      ["Tecnico Um", 60],
+      ["Tecnico Dois", 180],
+    ]);
+    expect(h.outcome.closure).toMatchObject({ kind: "conclusao", text: "Fonte trocada", actorName: "Tecnico Dois", at: at(29) });
+    expect(h.resolutionMinutes).toBe(5 * 60);
+    // A linha do tempo vem dos eventos, em ordem cronológica.
+    const times = h.detail.timeline.map((e) => e.createdAt.getTime());
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(h.detail.timeline.map((e) => e.kind)).toEqual(["aberto", "atribuido", "status", "atribuido", "concluido"]);
+  });
+
+  it("reaberto: duas conclusões, reabertura com justificativa; responsável removido continua no histórico", async () => {
+    const imp = (await getTicketHistory(db, t.impressora.number, at(200), { role: "TECNICO" }))!;
+    expect(imp.outcome.entries.map((e) => [e.kind, e.text])).toEqual([
+      ["conclusao", "Spooler reiniciado"],
+      ["reabertura", "Voltou a falhar"],
+      ["conclusao", "Driver reinstalado"],
+    ]);
+    expect(imp.resolutionMinutes).toBe(30 * 60);
+
+    const tec = (await getTicketHistory(db, t.teclado.number, at(60), { role: "TECNICO" }))!;
+    expect(tec.assignments).toMatchObject({ initial: "Tecnico Dois", last: "Tecnico Dois", transfers: 0 });
+    expect(tec.assignments.entries.map((e) => e.kind)).toEqual(["inicial", "remocao"]);
+    expect(tec.outcome).toMatchObject({ pendingMinutes: 8 * 60, closure: null }); // pendente desde 52h, consulta em 60h
+  });
+
+  it("prioridade alterada com motivo: original, prazos gravados e direção", async () => {
+    await changeTicketPriority(db, ids.tech, { ticketId: t.aberto.id, priorityId: ids.alta, reason: "Diretoria aguardando" }, { now: at(80) });
+    const h = (await getTicketHistory(db, t.aberto.number, at(81), { role: "ADMIN" }))!;
+    const event = await db.ticketEvent.findFirstOrThrow({ where: { ticketId: t.aberto.id, type: "PRIORIDADE_ALTERADA" } });
+    expect(h.priorities.original.name).toBe("Baixa");
+    expect(h.priorities.originalDueAt).toEqual(new Date(at(72).getTime() + 4320 * 60_000));
+    expect(h.priorities.changes).toEqual([
+      expect.objectContaining({ direction: "mais_urgente", reason: "Diretoria aguardando", fromDueAt: event.fromDueAt, toDueAt: event.toDueAt }),
+    ]);
+  });
+
+  it("comentários internos só para a equipe de TI; PR inexistente devolve nada", async () => {
+    const c = await db.ticketComment.create({ data: { ticketId: t.acao.id, authorId: ids.tech, body: "Nota interna", visibility: "INTERNO", createdAt: at(74.5) } });
+    await db.ticketEvent.create({ data: { ticketId: t.acao.id, actorId: ids.tech, type: "COMENTARIO", commentId: c.id, createdAt: at(74.5) } });
+    const staff = (await getTicketHistory(db, t.acao.number, at(80), { role: "TECNICO" }))!;
+    const requester = (await getTicketHistory(db, t.acao.number, at(80), { role: "SOLICITANTE" }))!;
+    expect(staff.detail.comments.map((x) => x.body)).toEqual(["Nota interna"]);
+    expect(requester.detail.comments).toEqual([]);
+    expect(requester.detail.timeline.some((e) => e.kind === "comentario")).toBe(false);
+    expect(await getTicketHistory(db, "PR-2026-9999", at(80), { role: "TECNICO" })).toBeNull();
   });
 });

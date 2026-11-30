@@ -114,6 +114,14 @@ body {
   scrollbar-color: var(--border-strong) transparent;
 }
 
+/* Rolagem sem barra visível (ex.: abas que rolam na horizontal em telas estreitas) */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Respeita quem prefere menos movimento */
 @media (prefers-reduced-motion: reduce) {
   *,

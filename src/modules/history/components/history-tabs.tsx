@@ -22,7 +22,7 @@ export function HistoryTabsFallback() {
 
 function TabsList({ pathname }: { pathname: string | null }) {
   return (
-    <nav aria-label="Áreas do Histórico" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
+    <nav aria-label="Áreas do Histórico" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border no-scrollbar">
       {TABS.map(({ href, label, icon: Icon }) => {
         const active =
           pathname !== null &&

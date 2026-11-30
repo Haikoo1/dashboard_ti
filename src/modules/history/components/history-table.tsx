@@ -7,12 +7,12 @@ import { formatDate, formatDateTime, formatDuration } from "@/modules/dashboard/
 import { PriorityTag, StatusBadge } from "@/modules/tickets/components/ticket-badges";
 import type { HistoryListItem } from "../queries/list";
 
-/** Endereço dos detalhes de um PR a partir do Histórico. */
-export function historyTicketHref(number: string): string {
-  return `/prs/${number}`;
+/** Endereço do histórico de um PR; "origin" leva os filtros atuais para o "Voltar". */
+export function historyTicketHref(number: string, origin = ""): string {
+  return `/historico/${number}${origin ? `?origem=${encodeURIComponent(origin)}` : ""}`;
 }
 
-export function HistoryTable({ items }: { items: HistoryListItem[] }) {
+export function HistoryTable({ items, origin }: { items: HistoryListItem[]; origin: string }) {
   return (
     <div className="-mx-px overflow-x-auto">
       <table className="w-full min-w-[1240px] text-left text-xs">
@@ -33,7 +33,7 @@ export function HistoryTable({ items }: { items: HistoryListItem[] }) {
         </thead>
         <tbody>
           {items.map((t) => (
-            <Row key={t.id} item={t} />
+            <Row key={t.id} item={t} origin={origin} />
           ))}
         </tbody>
       </table>
@@ -41,8 +41,8 @@ export function HistoryTable({ items }: { items: HistoryListItem[] }) {
   );
 }
 
-function Row({ item: t }: { item: HistoryListItem }) {
-  const href = historyTicketHref(t.number);
+function Row({ item: t, origin }: { item: HistoryListItem; origin: string }) {
+  const href = historyTicketHref(t.number, origin);
   return (
     <tr className="border-b border-border/60 transition-colors last:border-0 hover:bg-surface-2/60">
       <td className="sticky left-0 z-10 bg-surface py-2.5 pr-3 pl-4 font-mono font-medium whitespace-nowrap sm:pl-5">

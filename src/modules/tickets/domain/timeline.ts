@@ -36,6 +36,20 @@ export type TimelineChange = { label: string; from: string; to: string; long?: b
 /** Texto registrado junto com a ação (motivo, solução, justificativa, observações). */
 export type TimelineNote = { label: string; text: string };
 
+/** Nome do tipo de ação, exibido junto de cada evento na linha do tempo do Histórico. */
+export const TIMELINE_KIND_LABEL: Record<ActivityKind, string> = {
+  aberto: "Abertura",
+  atribuido: "Atribuição",
+  responsavel_removido: "Responsável removido",
+  prioridade: "Prioridade",
+  status: "Status",
+  concluido: "Conclusão",
+  cancelado: "Cancelamento",
+  reaberto: "Reabertura",
+  comentario: "Comentário",
+  editado: "Edição",
+};
+
 export type TimelineEntry = {
   id: number;
   kind: ActivityKind;

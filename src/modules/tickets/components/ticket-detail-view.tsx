@@ -28,9 +28,10 @@ import { formatDateTime, formatDuration, formatRelative } from "@/modules/dashbo
 import { isDatabaseReachable } from "@/modules/dashboard/queries/shared";
 import { getCurrentUser } from "@/modules/people/current-user";
 import { ROLE_LABEL } from "@/modules/people/domain";
+import { canAccessHistory } from "@/modules/history/domain/access";
 import { availableActions, type TicketActions } from "../domain/available-actions";
 import { isStaff } from "../domain/rules";
-import type { TimelineEntry } from "../domain/timeline";
+import { TIMELINE_KIND_LABEL, type TimelineEntry } from "../domain/timeline";
 import { getTicketDetail, parseTicketNumber, type TicketComment, type TicketDetail } from "../queries/detail";
 import { BackToList } from "./new-ticket-view";
 import { CommentForm, TicketActionsCard, type ActionOptions } from "./ticket-actions";
@@ -69,6 +70,15 @@ export async function TicketDetailView({ number: rawNumber, created }: { number:
           )}
         </div>
         <h2 className="text-lg font-semibold tracking-tight text-balance break-words">{ticket.title}</h2>
+        {viewer && canAccessHistory(viewer) && (
+          <Link
+            href={`/historico/${ticket.number}`}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-gold hover:underline"
+          >
+            <History className="size-3.5" aria-hidden />
+            Ver histórico completo
+          </Link>
+        )}
         <p className="text-xs text-muted">
           Aberto em {formatDateTime(ticket.openedAt)}
           {openedBy && openedBy !== ticket.requester.name && <> por {openedBy}, em nome de {ticket.requester.name}</>}
@@ -137,7 +147,7 @@ const NOTE_STYLE: Partial<Record<TicketStatus, { title: string; icon: LucideIcon
   CANCELADO: { title: "Justificativa do cancelamento", icon: CircleX, className: "border-border-strong bg-surface text-muted" },
 };
 
-function StatusNote({ note }: { note: NonNullable<TicketDetail["statusNote"]> }) {
+export function StatusNote({ note }: { note: NonNullable<TicketDetail["statusNote"]> }) {
   const style = NOTE_STYLE[note.status];
   if (!style) return null;
   const Icon = style.icon;
@@ -167,7 +177,7 @@ function StatusNote({ note }: { note: NonNullable<TicketDetail["statusNote"]> })
 // Coluna lateral: prazos, atendimento e solicitante
 // ---------------------------------------------------------------------------
 
-function Deadlines({ ticket }: { ticket: TicketDetail }) {
+export function Deadlines({ ticket }: { ticket: TicketDetail }) {
   const closed = ticket.closedAt !== null;
   return (
     <Card icon={<Timer className="size-4" />} title="Prazos (SLA)" action={<SlaTag sla={ticket.resolutionSla} />}>
@@ -228,7 +238,7 @@ function ResponseInfo({ ticket }: { ticket: TicketDetail }) {
   }
 }
 
-function Service({ ticket }: { ticket: TicketDetail }) {
+export function Service({ ticket }: { ticket: TicketDetail }) {
   return (
     <Card icon={<UserRoundCog className="size-4" />} title="Atendimento">
       <dl className="space-y-3 text-xs">
@@ -255,7 +265,7 @@ function Service({ ticket }: { ticket: TicketDetail }) {
   );
 }
 
-function Requester({ ticket }: { ticket: TicketDetail }) {
+export function Requester({ ticket }: { ticket: TicketDetail }) {
   return (
     <Card icon={<UserRound className="size-4" />} title="Solicitante">
       <dl className="space-y-3 text-xs">
@@ -318,7 +328,7 @@ function Comments({ ticket, now, actions, hasViewer }: { ticket: TicketDetail; n
   );
 }
 
-function CommentItem({ comment: c, now }: { comment: TicketComment; now: Date }) {
+export function CommentItem({ comment: c, now }: { comment: TicketComment; now: Date }) {
   // Solicitante e equipe de TI têm cores e etiquetas diferentes.
   const team = !c.byRequester;
   return (
@@ -373,7 +383,14 @@ function Initials({ name, team }: { name: string; team: boolean }) {
 // Linha do tempo
 // ---------------------------------------------------------------------------
 
-function Timeline({ entries, now }: { entries: TimelineEntry[]; now: Date }) {
+type TimelineOptions = {
+  /** Endereço do comentário citado (padrão: âncora na mesma página). */
+  commentHref?: (commentId: number) => string;
+  /** Mostra o nome do tipo de ação em cada evento (usado no Histórico). */
+  showKind?: boolean;
+};
+
+export function Timeline({ entries, now, ...options }: { entries: TimelineEntry[]; now: Date } & TimelineOptions) {
   return (
     <Card
       icon={<History className="size-4" />}
@@ -382,14 +399,20 @@ function Timeline({ entries, now }: { entries: TimelineEntry[]; now: Date }) {
     >
       <ol className="relative">
         {entries.map((e, i) => (
-          <TimelineItem key={e.id} entry={e} now={now} last={i === entries.length - 1} />
+          <TimelineItem key={e.id} entry={e} now={now} last={i === entries.length - 1} {...options} />
         ))}
       </ol>
     </Card>
   );
 }
 
-function TimelineItem({ entry: e, now, last }: { entry: TimelineEntry; now: Date; last: boolean }) {
+function TimelineItem({
+  entry: e,
+  now,
+  last,
+  commentHref = (id) => `#comentario-${id}`,
+  showKind = false,
+}: { entry: TimelineEntry; now: Date; last: boolean } & TimelineOptions) {
   const { icon: Icon, className } = KIND_STYLE[e.kind];
   return (
     <li className="relative flex gap-3 pb-4 last:pb-0">
@@ -401,12 +424,17 @@ function TimelineItem({ entry: e, now, last }: { entry: TimelineEntry; now: Date
         <p className="text-sm">
           <span className="font-semibold text-text">{e.actorName}</span> <span className="text-muted">{e.action}</span>
           {e.commentId && (
-            <a href={`#comentario-${e.commentId}`} className="ml-1.5 text-xs text-gold hover:underline">
+            <a href={commentHref(e.commentId)} className="ml-1.5 text-xs text-gold hover:underline">
               ver comentário
             </a>
           )}
         </p>
-        <p className="mt-0.5 text-[11px] text-faint">
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-faint">
+          {showKind && (
+            <span className={cn("rounded border border-current/30 px-1.5 py-px text-[10px] font-medium", className)}>
+              {TIMELINE_KIND_LABEL[e.kind]}
+            </span>
+          )}
           <time dateTime={e.createdAt.toISOString()}>{formatWhen(e.createdAt, now)}</time>
         </p>
 
@@ -460,12 +488,12 @@ function LongValue({ label, text }: { label: string; text: string }) {
 // ---------------------------------------------------------------------------
 
 /** Data e hora; nos últimos 7 dias, também o tempo relativo ("há 3h"). */
-function formatWhen(instant: Date, now: Date): string {
+export function formatWhen(instant: Date, now: Date): string {
   const recent = now.getTime() - instant.getTime() < 7 * 24 * 60 * 60_000;
   return recent ? `${formatDateTime(instant)} · ${formatRelative(instant, now)}` : formatDateTime(instant);
 }
 
-function Card({ icon, title, action, children }: { icon: ReactNode; title: string; action?: ReactNode; children: ReactNode }) {
+export function Card({ icon, title, action, children }: { icon: ReactNode; title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="rounded-xl border border-border bg-surface p-4 sm:p-5">
       <div className="mb-4 flex items-center justify-between gap-2">
@@ -480,7 +508,7 @@ function Card({ icon, title, action, children }: { icon: ReactNode; title: strin
   );
 }
 
-function Info({ label, children }: { label: string; children: ReactNode }) {
+export function Info({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
       <dt className="text-faint">{label}</dt>
