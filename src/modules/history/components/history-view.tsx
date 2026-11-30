@@ -43,7 +43,7 @@ export async function HistoryView({ searchParams }: { searchParams: SearchParams
             <Empty noTickets={totalTickets === 0} />
           ) : (
             <>
-              <HistoryTable items={result.items} origin={historyFiltersToQuery({ ...filters, page: result.page })} />
+              <HistoryTable items={result.items} origin={`/historico${historyFiltersToQuery({ ...filters, page: result.page })}`} />
               <Pagination
                 page={result.page}
                 pageCount={result.pageCount}

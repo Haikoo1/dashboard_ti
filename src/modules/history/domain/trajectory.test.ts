@@ -132,11 +132,16 @@ describe("navegação do detalhe histórico", () => {
     expect(parseHistoryTab("xyz")).toBe("resumo");
     expect(parseHistoryTab(undefined)).toBe("resumo");
   });
-  it("origem só aceita query string simples", () => {
-    expect(parseOrigin("?status=encerrados&pagina=2")).toBe("?status=encerrados&pagina=2");
+  it("origem só aceita áreas do Histórico", () => {
+    expect(parseOrigin("/historico?status=encerrados&pagina=2")).toBe("/historico?status=encerrados&pagina=2");
+    expect(parseOrigin("/historico/solucoes?busca=vpn")).toBe("/historico/solucoes?busca=vpn");
+    expect(parseOrigin("/historico")).toBe("/historico");
     expect(parseOrigin("https://exemplo.com")).toBe("");
-    expect(parseOrigin("?a=1//exemplo.com")).toBe("");
-    expect(parseOrigin("?a=1#x")).toBe("");
+    expect(parseOrigin("//exemplo.com/historico")).toBe("");
+    expect(parseOrigin("/historico?a=1//exemplo.com")).toBe("");
+    expect(parseOrigin("/historico?a=1#x")).toBe("");
+    expect(parseOrigin("/configuracoes/usuarios")).toBe("");
+    expect(parseOrigin("/historico/PR-2026-0001")).toBe("");
     expect(parseOrigin(undefined)).toBe("");
   });
 });

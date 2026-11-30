@@ -63,7 +63,8 @@ export async function HistoryDetailView({ number: rawNumber, tab, origin }: Prop
   const number = parseTicketNumber(rawNumber);
   const now = new Date();
   const history = number ? await getTicketHistory(db, number, now, access.viewer) : null;
-  const back = `/historico${origin}`;
+  const back = origin || "/historico";
+  const backLabel = back.startsWith("/historico/solucoes") ? "Voltar para as soluções" : "Voltar para a consulta";
   if (!history) return <NotFound number={number ?? rawNumber} back={back} />;
 
   const { detail } = history;
@@ -80,7 +81,7 @@ export async function HistoryDetailView({ number: rawNumber, tab, origin }: Prop
       <header className="space-y-2">
         <Link href={back} className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-text">
           <ArrowLeft className="size-3.5" aria-hidden />
-          Voltar para a consulta
+          {backLabel}
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm font-semibold text-gold">{detail.number}</span>

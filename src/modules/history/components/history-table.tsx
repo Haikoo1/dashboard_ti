@@ -5,12 +5,9 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatDuration } from "@/modules/dashboard/domain/format";
 import { PriorityTag, StatusBadge } from "@/modules/tickets/components/ticket-badges";
+import { historyTicketHref } from "../domain/navigation";
 import type { HistoryListItem } from "../queries/list";
 
-/** Endereço do histórico de um PR; "origin" leva os filtros atuais para o "Voltar". */
-export function historyTicketHref(number: string, origin = ""): string {
-  return `/historico/${number}${origin ? `?origem=${encodeURIComponent(origin)}` : ""}`;
-}
 
 export function HistoryTable({ items, origin }: { items: HistoryListItem[]; origin: string }) {
   return (

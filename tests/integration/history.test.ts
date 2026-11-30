@@ -5,6 +5,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { HISTORY_DEFAULT_DIRECTION, parseHistoryFilters, type HistoryFilters } from "@/modules/history/domain/filters";
 import { getTicketHistory } from "@/modules/history/queries/detail";
 import { listHistory } from "@/modules/history/queries/list";
+import { searchSolutions } from "@/modules/history/queries/solutions";
 import {
   assignTicket,
   cancelTicket,
@@ -213,5 +214,46 @@ describe("detalhe histórico", () => {
     expect(requester.detail.comments).toEqual([]);
     expect(requester.detail.timeline.some((e) => e.kind === "comentario")).toBe(false);
     expect(await getTicketHistory(db, "PR-2026-9999", at(80), { role: "TECNICO" })).toBeNull();
+  });
+});
+
+describe("pesquisa de soluções", () => {
+  const search = (f: Partial<Parameters<typeof searchSolutions>[1]> = {}) => searchSolutions(db, { page: 1, ...f });
+
+  it("só PRs concluídos; considera todas as soluções (inclusive a que não resolveu)", async () => {
+    const all = await search();
+    // impressora, computador e acao estão concluídos; cancelado e em atendimento não entram.
+    expect(all.items.map((i) => i.number).sort()).toEqual([t.impressora.number, t.computador.number, t.acao.number].sort());
+    expect(all.terms).toEqual([]);
+
+    const spooler = await search({ q: "spooler" });
+    expect(spooler.items).toHaveLength(1);
+    expect(spooler.items[0]).toMatchObject({
+      number: t.impressora.number,
+      final: { solution: "Driver reinstalado" },
+      previous: [expect.objectContaining({ solution: "Spooler reiniciado" })],
+      resolutionMinutes: 30 * 60,
+    });
+  });
+
+  it("pesquisa em título, descrição, categoria e número, sem acentos; relevância ordena", async () => {
+    expect((await search({ q: "IMPRESSORA nao" })).items.map((i) => i.number)).toEqual([t.impressora.number]);
+    expect((await search({ q: t.computador.number })).items.map((i) => i.number)).toEqual([t.computador.number]);
+    // "hardware" é a categoria de computador e acao.
+    expect((await search({ q: "hardware" })).items.map((i) => i.number).sort()).toEqual([t.computador.number, t.acao.number].sort());
+    // "descricao" aparece na descrição de todos; "fonte" só na solução do computador.
+    const ranked = await search({ q: "fonte problema" });
+    expect(ranked.items.map((i) => i.number)).toEqual([t.computador.number]);
+    expect(ranked.items[0].score).toBeGreaterThan(0);
+    // Todos os termos precisam aparecer.
+    expect((await search({ q: "fonte spooler" })).total).toBe(0);
+  });
+
+  it("filtros de categoria e período de conclusão; página além do fim volta para a última", async () => {
+    expect((await search({ categoryId: ids.impressoras })).items.map((i) => i.number)).toEqual([t.impressora.number]);
+    expect((await search({ closedFrom: "2026-03-13" })).items.map((i) => i.number)).toEqual([t.acao.number]);
+    const beyond = await search({ page: 5 });
+    expect(beyond).toMatchObject({ page: 1, total: 3 });
+    expect(beyond.items).toHaveLength(3);
   });
 });
