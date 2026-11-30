@@ -1,0 +1,54 @@
+// Conferência de integridade dos bancos real e de demonstração (SOMENTE LEITURA).
+// Reconstrói cada PR a partir do histórico e compara com o que está gravado,
+// confere a numeração, os comentários e as regras do banco.
+//
+// Uso: npm run db:check   (o banco precisa estar ligado: npm run db:up)
+import "dotenv/config";
+import { createPrismaClient } from "../src/lib/db";
+import { checkIntegrity } from "../src/modules/tickets/queries/integrity";
+
+const TARGETS = [
+  { label: "real (gestao_ti)", url: process.env.DATABASE_URL },
+  { label: "demonstração (gestao_ti_demo)", url: process.env.DEMO_DATABASE_URL },
+];
+
+async function main() {
+  let failed = false;
+  for (const target of TARGETS) {
+    if (!target.url) {
+      console.log(`\n• ${target.label}: endereço não configurado no .env, ignorado.`);
+      continue;
+    }
+    const db = createPrismaClient(target.url);
+    try {
+      const [users, sectors, priorities, categories] = await Promise.all([
+        db.user.count(),
+        db.sector.count(),
+        db.priority.count(),
+        db.category.count(),
+      ]);
+      const report = await checkIntegrity(db, new Date());
+      const ok = report.ticketProblems.length === 0 && report.generalProblems.length === 0;
+      failed ||= !ok;
+
+      console.log(`\n${ok ? "✔" : "✖"} Banco ${target.label}`);
+      console.log(`  Cadastros: ${users} usuários, ${sectors} setores, ${priorities} prioridades, ${categories} categorias`);
+      console.log(`  PRs: ${report.tickets} · eventos: ${report.events} · comentários: ${report.comments}`);
+      for (const p of report.generalProblems) console.log(`  ✖ ${p}`);
+      for (const t of report.ticketProblems.slice(0, 20)) {
+        console.log(`  ✖ ${t.number}`);
+        for (const p of t.problems) console.log(`      - ${p}`);
+      }
+      if (report.ticketProblems.length > 20) console.log(`  … e mais ${report.ticketProblems.length - 20} PRs com problemas.`);
+      if (ok) console.log("  Histórico íntegro: todos os PRs reconstruídos a partir dos eventos conferem com o gravado.");
+    } finally {
+      await db.$disconnect();
+    }
+  }
+  if (failed) process.exitCode = 1;
+}
+
+main().catch((e) => {
+  console.error(e instanceof Error ? e.message : e);
+  process.exitCode = 1;
+});

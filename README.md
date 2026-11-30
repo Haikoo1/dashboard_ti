@@ -1,7 +1,8 @@
 # Sistema de Gestão de TI
 
 Sistema de gerenciamento do departamento de TI, para uso local (sem login).
-Módulo concluído: **Dashboard** (Etapa 01). Os demais itens do menu aparecem como "Em breve".
+Módulos concluídos: **Dashboard** (Etapa 01) e **Gerenciamento de PRs** (Etapa 02).
+Os demais itens do menu aparecem como "Em breve".
 
 ## Tecnologias
 
@@ -59,6 +60,7 @@ Acesse http://localhost:3000.
 | `npm run db:migrate` | Aplica alterações da estrutura do banco (real) |
 | `npm run db:seed` | Cadastra a configuração inicial (prioridades com SLA e categorias) no banco real |
 | `npm run db:demo` | Recria o banco de **demonstração** com dados fictícios |
+| `npm run db:check` | Confere a integridade dos bancos real e de demonstração (somente leitura): reconstrói cada PR a partir do histórico e compara com o gravado |
 | `npm run db:studio` | Abre um visualizador do banco no navegador |
 
 ## Bancos de dados
@@ -91,7 +93,48 @@ fica registrado em cada ação (abertura, atribuição, comentários...).
 > **Limitação de segurança:** o sistema não tem autenticação. Qualquer pessoa com acesso ao computador
 > pode trocar de usuário. A identificação serve para **registrar** quem fez cada ação, não para **proteger**.
 
+## Gerenciamento de PRs
+
+PR = Pedido de Requisição (chamado). Numeração `PR-AAAA-NNNN`, reiniciada a cada ano.
+
+| Tela | O que faz |
+|---|---|
+| Listagem (`/prs`) | Pesquisa por número, título ou solicitante; filtros por status, situação (atrasado, próximo do vencimento, crítico), prioridade, categoria, responsável, setor e período; ordenação e paginação. Os filtros ficam no endereço |
+| Novo PR (`/prs/novo`) | Abertura com prévia dos prazos. Solicitantes abrem só em seu nome |
+| Detalhes (`/prs/PR-2026-0001`) | Informações, solicitante, atendimento, prazos (SLA), comentários e linha do tempo completa |
+
+**Ações** (na página de detalhes, só para técnicos e administradores): iniciar/retomar atendimento,
+marcar como pendente (com motivo), concluir (solução, observações e confirmação), cancelar (com justificativa),
+reabrir (até 30 dias após a conclusão), atribuir/trocar/remover responsável, alterar prioridade e editar
+título, descrição e categoria. Solicitantes comentam nos próprios PRs.
+
+### Regras dos PRs
+
+- **Status:** Aberto → Em andamento ou Pendente; Em andamento ↔ Pendente; qualquer um dos três →
+  Concluído ou Cancelado. Concluído e Cancelado encerram o PR (só comentários continuam).
+- **Responsável:** só técnicos e administradores ativos. Iniciar o atendimento sem responsável atribui
+  quem está agindo. Concluir exige responsável; durante o atendimento ele não pode ser removido.
+- **Prazos:** na abertura, abertura + SLA da prioridade. Ao mudar a prioridade: se ficar **mais urgente**,
+  vale o menor entre o prazo atual e "agora + novo SLA" (nunca aumenta); se ficar **menos urgente**,
+  abertura + novo SLA. Se a primeira resposta já aconteceu, o prazo dela não muda.
+- **Próximo do vencimento:** resta 25% ou menos do prazo total.
+- **Reabertura:** só PRs concluídos, até 30 dias, com justificativa. Volta para Em andamento com o mesmo
+  responsável e o mesmo prazo.
+- **Setor:** registrado na abertura (setor do solicitante naquele momento); não é editável.
+- **Alteração simultânea:** se outra pessoa alterar o PR enquanto você preenche um formulário, a gravação
+  é recusada e a página mostra a versão atual.
+
+### Histórico
+
+Toda ação gera um evento em `pr_eventos`, gravado na mesma transação da alteração (ou tudo é gravado,
+ou nada é). É com esse histórico que o Dashboard reconstrói a situação de cada PR em qualquer data.
+`npm run db:check` confere que o histórico reconstruído é igual ao que está gravado.
+
 ## Dashboard
+
+Os cards, alertas, atividades e técnicos levam à listagem de PRs já filtrada (ou ao PR).
+Para períodos que terminam no passado, os cards de situação não abrem a listagem, porque ela mostra
+a situação de hoje.
 
 Tudo é calculado a partir dos PRs registrados no banco; nenhum número é estimado.
 
@@ -129,15 +172,9 @@ ficam no endereço da página (ex.: `/dashboard?periodo=90d&agrupar=mes`), entã
   preparado no código e será ativado quando existir o calendário de expediente.
 - **Alertas e atividades** sempre mostram a situação atual, independente do filtro.
 
-### Regra para o futuro módulo de PRs
-
-A situação de cada PR em qualquer data é reconstruída a partir do histórico (`pr_eventos`).
-Por isso, **toda mudança de status ou de responsável precisa gerar o evento correspondente**.
-Sem isso, as comparações com períodos anteriores ficariam erradas.
-
 ### Modo demonstração
 
-Para ver o Dashboard com dados fictícios: rode `npm run db:demo`, defina `APP_DATA_MODE=demo` no `.env`
+Para ver o sistema com dados fictícios: rode `npm run db:demo`, defina `APP_DATA_MODE=demo` no `.env`
 e reinicie o `npm run dev`. Uma faixa amarela no topo indica que os dados são fictícios.
 Volte para `APP_DATA_MODE=real` para usar os dados reais.
 

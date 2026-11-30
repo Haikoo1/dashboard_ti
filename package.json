@@ -17,6 +17,7 @@
     "db:status": "node scripts/db.mjs status",
     "db:seed": "prisma db seed",
     "db:demo": "node scripts/demo-db.mjs",
+    "db:check": "tsx scripts/check-db.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },

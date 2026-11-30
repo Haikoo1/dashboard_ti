@@ -7,6 +7,7 @@ import { indicatorLinks } from "@/modules/dashboard/domain/links";
 import { parseListFilters, type TicketListFilters } from "@/modules/tickets/domain/list-filters";
 import { TicketError } from "@/modules/tickets/domain/rules";
 import { getTicketDetail, parseTicketNumber } from "@/modules/tickets/queries/detail";
+import { checkIntegrity } from "@/modules/tickets/queries/integrity";
 import { getTicketSummary, listTickets } from "@/modules/tickets/queries/list";
 import {
   addComment,
@@ -625,5 +626,41 @@ describe("links do Dashboard para a listagem", () => {
     expect(await total(links.pending)).toBe(cards.pending.current);
     expect(await total(links.overdue)).toBe(cards.overdue.current);
     expect(cards.overdue.current).toBe(1); // "a" (crítica, 4h) venceu às 13:00
+  });
+});
+
+describe("integridade do histórico (validação final)", () => {
+  it("todas as operações do service deixam o banco íntegro; alteração por fora do service é detectada", async () => {
+    // Um PR com todas as operações possíveis.
+    const t = await open({ priorityId: ids.media });
+    await addComment(db, ids.requester, { ticketId: t.id, body: "Alguma novidade?" }, { now: at(0.5) });
+    await assignTicket(db, ids.admin, { ticketId: t.id, assigneeId: ids.tech2 }, { now: at(1) });
+    await changeTicketPriority(db, ids.admin, { ticketId: t.id, priorityId: ids.critica }, { now: at(1.5) });
+    await editTicket(db, ids.tech2, { ticketId: t.id, title: "Computador não liga mais", categoryId: ids.software }, { now: at(2) });
+    await changeTicketStatus(db, ids.tech2, { ticketId: t.id, to: "EM_ANDAMENTO" }, { now: at(2.5) });
+    await assignTicket(db, ids.tech2, { ticketId: t.id, assigneeId: ids.tech }, { now: at(3) });
+    await changeTicketStatus(db, ids.tech, { ticketId: t.id, to: "PENDENTE", detail: "Aguardando fonte" }, { now: at(4) });
+    await assignTicket(db, ids.tech, { ticketId: t.id, assigneeId: null }, { now: at(5) });
+    await changeTicketPriority(db, ids.tech, { ticketId: t.id, priorityId: ids.baixa }, { now: at(6) });
+    await changeTicketStatus(db, ids.tech2, { ticketId: t.id, to: "EM_ANDAMENTO" }, { now: at(7) }); // assume automaticamente
+    await concludeTicket(db, ids.tech2, { ticketId: t.id, solution: "Fonte trocada", notes: "Garantia" }, { now: at(8) });
+    await addComment(db, ids.requester, { ticketId: t.id, body: "Funcionou, obrigado." }, { now: at(9) });
+    await reopenTicket(db, ids.tech, { ticketId: t.id, reason: "Voltou a desligar" }, { now: at(30) });
+    await concludeTicket(db, ids.tech2, { ticketId: t.id, solution: "Cabo trocado" }, { now: at(31) });
+    // Outros: cancelado, aberto por técnico já com responsável, e um sem nenhuma ação.
+    const c = await open({}, ids.requester, at(1));
+    await cancelTicket(db, ids.admin, { ticketId: c.id, reason: "Duplicado" }, { now: at(2) });
+    await open({ assigneeId: ids.tech }, ids.tech, at(3));
+    await open({ priorityId: ids.baixa }, ids.requester, at(4));
+
+    const report = await checkIntegrity(db, at(40));
+    expect(report).toMatchObject({ tickets: 4, comments: 2, ticketProblems: [], generalProblems: [] });
+
+    // Alterações feitas direto no banco, sem o service (e sem evento), são apontadas.
+    await db.ticket.update({ where: { id: c.id }, data: { status: "ABERTO", closedAt: null } });
+    await db.ticketCounter.update({ where: { year: 2026 }, data: { last: 2 } });
+    const broken = await checkIntegrity(db, at(40));
+    expect(broken.ticketProblems).toEqual([{ number: c.number, problems: expect.arrayContaining([expect.stringContaining("status")]) }]);
+    expect(broken.generalProblems).toContainEqual(expect.stringContaining("contador de 2026 = 2"));
   });
 });
