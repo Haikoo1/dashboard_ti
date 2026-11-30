@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
+import { Suspense } from "react";
 import { NAVIGATION, type NavItem } from "@/config/navigation";
 import { cn } from "@/lib/cn";
 
@@ -19,8 +20,6 @@ type SidebarProps = {
  * - computador (≥ 1024px): menu completo com rótulos.
  */
 export function Sidebar({ open, onClose }: SidebarProps) {
-  const pathname = usePathname();
-
   return (
     <>
       {/* Fundo escurecido atrás da gaveta (celular) */}
@@ -63,20 +62,11 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
         {/* Navegação */}
         <nav className="flex-1 overflow-y-auto px-3 py-5 md:max-lg:px-2">
-          {NAVIGATION.map((group) => (
-            <div key={group.label} className="mb-6 last:mb-0">
-              <p className="mb-2 px-3 text-[10.5px] font-semibold tracking-[0.16em] text-faint uppercase md:max-lg:sr-only">
-                {group.label}
-              </p>
-              <ul className="space-y-0.5">
-                {group.items.map((item) => (
-                  <li key={item.href}>
-                    <NavEntry item={item} active={isActive(pathname, item.href)} onNavigate={onClose} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          {/* Em rotas com parâmetro o endereço só é conhecido na requisição:
+              até lá, o menu aparece sem o item ativo destacado. */}
+          <Suspense fallback={<NavGroups pathname={null} onNavigate={onClose} />}>
+            <ActiveNavGroups onNavigate={onClose} />
+          </Suspense>
         </nav>
 
         {/* Rodapé */}
@@ -88,6 +78,27 @@ export function Sidebar({ open, onClose }: SidebarProps) {
       </aside>
     </>
   );
+}
+
+function ActiveNavGroups({ onNavigate }: { onNavigate: () => void }) {
+  return <NavGroups pathname={usePathname()} onNavigate={onNavigate} />;
+}
+
+function NavGroups({ pathname, onNavigate }: { pathname: string | null; onNavigate: () => void }) {
+  return NAVIGATION.map((group) => (
+    <div key={group.label} className="mb-6 last:mb-0">
+      <p className="mb-2 px-3 text-[10.5px] font-semibold tracking-[0.16em] text-faint uppercase md:max-lg:sr-only">
+        {group.label}
+      </p>
+      <ul className="space-y-0.5">
+        {group.items.map((item) => (
+          <li key={item.href}>
+            <NavEntry item={item} active={pathname !== null && isActive(pathname, item.href)} onNavigate={onNavigate} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  ));
 }
 
 function NavEntry({ item, active, onNavigate }: { item: NavItem; active: boolean; onNavigate: () => void }) {

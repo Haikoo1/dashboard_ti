@@ -5,6 +5,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getRecentActivity, getStatusSnapshot } from "@/modules/dashboard";
 import type { TicketListFilters } from "@/modules/tickets/domain/list-filters";
 import { TicketError } from "@/modules/tickets/domain/rules";
+import { getTicketDetail, parseTicketNumber } from "@/modules/tickets/queries/detail";
 import { getTicketSummary, listTickets } from "@/modules/tickets/queries/list";
 import {
   addComment,
@@ -486,5 +487,79 @@ describe("listagem de PRs", () => {
       expect({ open: summary.open, inProgress: summary.inProgress, pending: summary.pending, overdue: summary.overdue }).toEqual(dash);
       expect((await listTickets(db, filters({ situation: "atrasado" }), now)).total).toBe(dash.overdue);
     }
+  });
+});
+
+describe("detalhes do PR", () => {
+  it("número do endereço: aceita minúsculas e recusa formatos inválidos", () => {
+    expect(parseTicketNumber("pr-2026-0001")).toBe("PR-2026-0001");
+    expect(parseTicketNumber("PR-2026-1")).toBeNull();
+    expect(parseTicketNumber("abc")).toBeNull();
+  });
+
+  it("reúne atendimento, prazos, comentários e a linha do tempo completa", async () => {
+    const t = await open({ priorityId: ids.media }, ids.tech);
+    await addComment(db, ids.requester, { ticketId: t.id, body: "Ainda não liga." }, { now: at(0.5) });
+    await assignTicket(db, ids.admin, { ticketId: t.id, assigneeId: ids.tech2 }, { now: at(1) });
+    await changeTicketPriority(db, ids.admin, { ticketId: t.id, priorityId: ids.critica }, { now: at(2) });
+    await changeTicketStatus(db, ids.tech2, { ticketId: t.id, to: "PENDENTE", detail: "Aguardando peça" }, { now: at(3) });
+    await addComment(db, ids.tech2, { ticketId: t.id, body: "Peça pedida." }, { now: at(3.5) });
+
+    // Crítica às 2h: prazo = 2h + 4h = 6h. Às 7h, atrasado.
+    const d = (await getTicketDetail(db, t.number, at(7), { role: "SOLICITANTE" }))!;
+    expect(d).toMatchObject({
+      number: t.number,
+      status: "PENDENTE",
+      critical: true,
+      sector: "Financeiro",
+      requester: { name: "Ana", email: "ana@teste.local" },
+      assignee: { name: "Tecnico Dois" },
+      assignedAt: at(1),
+      firstResponseAt: at(1),
+      elapsedMinutes: 420,
+      dueAt: at(6),
+      resolutionSla: { kind: "atrasado" },
+      responseSla: { kind: "respondido_no_prazo", minutes: 60 },
+      statusNote: { status: "PENDENTE", detail: "Aguardando peça", actorName: "Tecnico Dois" },
+    });
+    expect(d.comments.map((c) => [c.author.name, c.byRequester])).toEqual([
+      ["Ana", true],
+      ["Tecnico Dois", false],
+    ]);
+    expect(d.timeline.map((e) => [e.actorName, e.kind])).toEqual([
+      ["Tecnico Um", "aberto"],
+      ["Ana", "comentario"],
+      ["Admin", "atribuido"],
+      ["Admin", "prioridade"],
+      ["Tecnico Dois", "status"],
+      ["Tecnico Dois", "comentario"],
+    ]);
+    // A primeira resposta já tinha ocorrido: só o prazo de resolução mudou.
+    expect(d.timeline[3].changes.map((c) => c.label)).toEqual(["Prazo de resolução"]);
+  });
+
+  it("encerrado: tempo até o encerramento e solução; comentários internos só para a equipe", async () => {
+    const t = await open();
+    await assignTicket(db, ids.tech, { ticketId: t.id, assigneeId: ids.tech }, { now: at(1) });
+    await concludeTicket(db, ids.tech, { ticketId: t.id, solution: "Fonte trocada", notes: "Garantia" }, { now: at(10) });
+    const comment = await db.ticketComment.create({ data: { ticketId: t.id, authorId: ids.tech, body: "Nota interna", visibility: "INTERNO", createdAt: at(11) } });
+    await db.ticketEvent.create({ data: { ticketId: t.id, actorId: ids.tech, type: "COMENTARIO", commentId: comment.id, createdAt: at(11) } });
+
+    const staff = (await getTicketDetail(db, t.number, at(50), { role: "TECNICO" }))!;
+    expect(staff).toMatchObject({
+      elapsedMinutes: 600,
+      resolutionSla: { kind: "concluido_com_atraso" },
+      statusNote: { status: "CONCLUIDO", detail: "Fonte trocada", notes: "Garantia" },
+    });
+    expect(staff.comments).toHaveLength(1);
+    expect(staff.timeline.at(-1)).toMatchObject({ kind: "comentario", commentId: comment.id });
+
+    const requester = (await getTicketDetail(db, t.number, at(50), { role: "SOLICITANTE" }))!;
+    const nobody = (await getTicketDetail(db, t.number, at(50), null))!;
+    for (const d of [requester, nobody]) {
+      expect(d.comments).toHaveLength(0);
+      expect(d.timeline.some((e) => e.kind === "comentario")).toBe(false);
+    }
+    expect(await getTicketDetail(db, "PR-2026-9999", at(50), null)).toBeNull();
   });
 });

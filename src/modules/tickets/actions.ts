@@ -41,7 +41,7 @@ export async function createTicketAction(_prev: TicketFormResult | null, form: F
     return { ok: false, message: "Não foi possível abrir o PR. Tente novamente.", values };
   }
   // Fora do try: redirect() funciona lançando uma exceção especial do Next.js.
-  redirect(`/prs?criado=${encodeURIComponent(number)}`);
+  redirect(`/prs/${number}?criado=1`);
 }
 
 function formValues(form: FormData): Record<string, string> {

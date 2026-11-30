@@ -23,7 +23,7 @@ import { SectionCard, SectionEmpty, SectionSkeleton } from "./section-card";
 
 const LIMIT = 10;
 
-const KIND_STYLE: Record<ActivityKind, { icon: LucideIcon; className: string }> = {
+export const KIND_STYLE: Record<ActivityKind, { icon: LucideIcon; className: string }> = {
   aberto: { icon: Inbox, className: "text-info" },
   atribuido: { icon: UserRoundCheck, className: "text-gold" },
   responsavel_removido: { icon: UserRoundX, className: "text-warning" },

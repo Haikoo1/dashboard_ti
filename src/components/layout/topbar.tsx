@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Bell, Menu, Search } from "lucide-react";
 import { findNavItem } from "@/config/navigation";
@@ -22,10 +22,6 @@ type TopbarProps = {
  * identificados como indisponíveis e não exibem dados inventados.
  */
 export function Topbar({ onOpenMenu, menuOpen, date, banner, profile }: TopbarProps) {
-  const pathname = usePathname();
-  const item = findNavItem(pathname);
-  const title = item?.pageTitle ?? item?.label ?? "Gestão de TI";
-
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur-md">
       {banner}
@@ -42,7 +38,10 @@ export function Topbar({ onOpenMenu, menuOpen, date, banner, profile }: TopbarPr
         </button>
 
         <div className="min-w-0">
-          <h1 className="truncate text-lg leading-tight font-semibold tracking-tight sm:text-xl">{title}</h1>
+          {/* Em rotas com parâmetro (ex.: /prs/PR-2026-0001) o endereço só é conhecido na requisição. */}
+          <Suspense fallback={<PageTitleText title={" "} />}>
+            <PageTitle />
+          </Suspense>
           <p className="truncate text-xs text-muted first-letter:uppercase">{date}</p>
         </div>
 
@@ -78,6 +77,16 @@ export function Topbar({ onOpenMenu, menuOpen, date, banner, profile }: TopbarPr
       </div>
     </header>
   );
+}
+
+/** Título da página, conforme o item do menu do endereço atual. */
+function PageTitle() {
+  const item = findNavItem(usePathname());
+  return <PageTitleText title={item?.pageTitle ?? item?.label ?? "Gestão de TI"} />;
+}
+
+function PageTitleText({ title }: { title: string }) {
+  return <h1 className="truncate text-lg leading-tight font-semibold tracking-tight sm:text-xl">{title}</h1>;
 }
 
 function IconButton({ label, className = "", children }: { label: string; className?: string; children: ReactNode }) {

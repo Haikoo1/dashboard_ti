@@ -51,15 +51,16 @@ function Row({ ticket: t }: { ticket: TicketListItem }) {
           t.critical ? "border-l-danger bg-[color-mix(in_oklab,var(--surface)_85%,var(--danger))]" : "border-l-transparent bg-surface",
         )}
       >
-        <span className="inline-flex items-center gap-1.5 text-text">
+        <Link href={`/prs/${t.number}`} className="inline-flex items-center gap-1.5 text-text hover:text-gold hover:underline">
           {t.critical && <Flame className="size-3.5 text-danger" aria-label="Crítico" />}
           {t.number}
-        </span>
+        </Link>
       </td>
       <td className="max-w-80 min-w-56 px-3 py-2.5">
-        <span className="line-clamp-2 font-medium text-text" title={t.title}>
+        {/* Fora da ordem do Tab: o número já leva aos detalhes. */}
+        <Link href={`/prs/${t.number}`} tabIndex={-1} className="line-clamp-2 font-medium text-text hover:text-gold" title={t.title}>
           {t.title}
-        </span>
+        </Link>
       </td>
       <Td>{t.requesterName}</Td>
       <Td>{t.sectorName}</Td>

@@ -11,7 +11,7 @@ import { NO_ASSIGNEE, PAGE_SIZE, type TicketListFilters } from "../domain/list-f
 type Db = PrismaClient;
 
 /** Nível da prioridade crítica (o mesmo usado nos alertas do Dashboard). */
-const CRITICAL_LEVEL = 1;
+export const CRITICAL_LEVEL = 1;
 
 export type TicketListItem = {
   id: number;
