@@ -44,7 +44,10 @@ export type TicketListFilters = {
   /** Período de abertura (dias inteiros, horário de Brasília). */
   openedFrom?: string;
   openedTo?: string;
-  /** Período de conclusão (usado pelo link do card "Concluídos" do Dashboard). */
+  /**
+   * Período de conclusão: PRs concluídos nesse período, mesmo que reabertos depois
+   * (mesma regra do card "Concluídos" do Dashboard, que usa este filtro no link).
+   */
   closedFrom?: string;
   closedTo?: string;
   sort: SortKey;

@@ -3,10 +3,12 @@
 // Pesquisa, filtros e ordenação da listagem. Tudo fica no endereço da página;
 // cada alteração volta para a página 1. Enquanto o servidor busca os dados,
 // a tabela é esmaecida (data-pending), como no Dashboard.
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, FilterX, Search } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, CircleCheck, FilterX, Search, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { cn } from "@/lib/cn";
+import { formatDate } from "@/modules/dashboard/domain/format";
+import { parseIsoDate, zonedMidnight } from "@/lib/time-zone";
 import {
   DEFAULT_DIRECTION,
   listFiltersToQuery,
@@ -156,7 +158,24 @@ export function ListFiltersBar({
       </div>
 
       {hasFilters && (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Período de conclusão: chega pelos links do Dashboard e não tem campo próprio. */}
+          {filters.closedFrom || filters.closedTo ? (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-gold-line bg-gold-soft py-1 pr-1 pl-2.5 text-xs text-gold-bright">
+              <CircleCheck className="size-3.5" aria-hidden />
+              Concluídos {describeDays(filters.closedFrom, filters.closedTo)}
+              <button
+                type="button"
+                onClick={() => apply({ closedFrom: undefined, closedTo: undefined })}
+                aria-label="Remover o filtro de período de conclusão"
+                className="rounded p-0.5 hover:bg-gold/15"
+              >
+                <X className="size-3.5" />
+              </button>
+            </span>
+          ) : (
+            <span />
+          )}
           <button
             type="button"
             onClick={() => {
@@ -172,6 +191,16 @@ export function ListFiltersBar({
       )}
     </div>
   );
+}
+
+/** "de 01/11/2026 a 30/11/2026", "a partir de ...", "até ...". */
+function describeDays(from?: string, to?: string): string {
+  const day = (iso: string) => {
+    const parts = parseIsoDate(iso);
+    return parts ? formatDate(zonedMidnight(parts)) : iso;
+  };
+  if (from && to) return from === to ? `em ${day(from)}` : `de ${day(from)} a ${day(to)}`;
+  return from ? `a partir de ${day(from)}` : `até ${day(to!)}`;
 }
 
 function Select({

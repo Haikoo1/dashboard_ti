@@ -1,6 +1,5 @@
 // Card de indicador: valor atual + comparação com o período anterior.
-// Preparado para virar link (prop "href") quando o módulo de PRs existir;
-// até lá não é clicável, para não sugerir uma ação que ainda não funciona.
+// Com "href", o card leva à listagem de PRs com os filtros equivalentes.
 import { ArrowDownRight, ArrowUpRight, Minus, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -17,7 +16,8 @@ type Props = {
   scope: string;
   /** Destaque de alerta (ex.: há PRs atrasados). */
   alert?: boolean;
-  href?: string;
+  /** Listagem de PRs equivalente ao número (null/ausente = não clicável). */
+  href?: string | null;
   /** Posição na grade, para a entrada em sequência. */
   order?: number;
 };
@@ -64,7 +64,12 @@ export function IndicatorCard({ label, icon: Icon, value, meaning, scope, alert 
   );
 
   return href ? (
-    <Link href={href} className={className} style={{ animationDelay: `${order * 40}ms` }}>
+    <Link
+      href={href}
+      title={`Ver na listagem de PRs: ${label.toLowerCase()}`}
+      className={className}
+      style={{ animationDelay: `${order * 40}ms` }}
+    >
       {body}
     </Link>
   ) : (

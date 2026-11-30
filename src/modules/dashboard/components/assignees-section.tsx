@@ -3,6 +3,7 @@ import { UserRoundX, UsersRound } from "lucide-react";
 import { db } from "@/lib/db";
 import { elapsedTime } from "../domain/duration";
 import { formatNumber } from "../domain/format";
+import { rangeEndsNow } from "../domain/links";
 import type { DashboardRange } from "../domain/period";
 import { getAssigneeReport } from "../queries/assignees";
 import { AssigneesTable } from "./assignees-table";
@@ -27,9 +28,12 @@ export async function AssigneesSection({ range }: { range: DashboardRange }) {
         />
       ) : (
         <>
-          <AssigneesTable assignees={assignees} />
+          <AssigneesTable assignees={assignees} linkOverdue={rangeEndsNow(range)} />
           <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4 text-[11px] text-faint">
-            <span>Atribuídos e concluídos: no período. Carteira e atrasados: situação no fim do período.</span>
+            <span>
+              Atribuídos e concluídos: no período. Carteira e atrasados: situação no fim do período. Clique no nome para ver os PRs
+              do técnico.
+            </span>
             {unassigned.open > 0 && (
               <span className="inline-flex items-center gap-1.5 rounded-md border border-warning/35 bg-warning/10 px-2 py-1 text-warning">
                 <UserRoundX className="size-3.5" aria-hidden />

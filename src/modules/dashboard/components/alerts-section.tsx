@@ -1,11 +1,13 @@
 // Seção "Alertas de atraso": PRs em atendimento com o prazo vencido.
 // Sempre mostra a situação ATUAL (não depende do filtro de período):
 // prioridade crítica primeiro, depois os prazos vencidos há mais tempo.
-import { AlarmClock, CircleCheckBig, Flame, UserRoundX } from "lucide-react";
+import { AlarmClock, ArrowRight, CircleCheckBig, Flame, UserRoundX } from "lucide-react";
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { cn } from "@/lib/cn";
 import { STATUS_LABEL } from "@/modules/tickets/status";
 import { formatDateTime, formatDuration, formatNumber } from "../domain/format";
+import { ticketsHref } from "../domain/links";
 import { getOverdueAlerts, type OverdueAlert } from "../queries/alerts";
 import { SectionCard, SectionSkeleton } from "./section-card";
 
@@ -53,11 +55,17 @@ export async function AlertsSection({ now, className }: { now: Date; className?:
               <AlertItem key={alert.ticketId} alert={alert} />
             ))}
           </ol>
-          <p className="mt-3 text-[11px] text-faint">
-            {hidden > 0
-              ? `Mostrando os ${alerts.items.length} mais urgentes. Outros ${formatNumber(hidden)} também estão atrasados.`
-              : "Ordenados por prioridade e tempo de atraso."}
-          </p>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-faint">
+            <span>
+              {hidden > 0
+                ? `Mostrando os ${alerts.items.length} mais urgentes. Outros ${formatNumber(hidden)} também estão atrasados.`
+                : "Ordenados por prioridade e tempo de atraso."}
+            </span>
+            <Link href={ticketsHref({ situation: "atrasado", sort: "prazo" })} className="inline-flex items-center gap-1 font-medium text-gold hover:underline">
+              Ver todos na listagem
+              <ArrowRight className="size-3" aria-hidden />
+            </Link>
+          </div>
         </>
       )}
     </SectionCard>
@@ -66,12 +74,15 @@ export async function AlertsSection({ now, className }: { now: Date; className?:
 
 function AlertItem({ alert }: { alert: OverdueAlert }) {
   return (
-    <li
-      className={cn(
-        "rounded-lg border p-3",
-        alert.critical ? "border-danger/45 bg-danger-soft" : "border-border bg-surface-2/50",
-      )}
-    >
+    <li>
+      <Link
+        href={`/prs/${alert.number}`}
+        title={`Abrir ${alert.number}`}
+        className={cn(
+          "block rounded-lg border p-3 transition-colors",
+          alert.critical ? "border-danger/45 bg-danger-soft hover:border-danger" : "border-border bg-surface-2/50 hover:border-gold-line",
+        )}
+      >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-x-1.5 text-[11px] whitespace-nowrap text-faint">
@@ -118,6 +129,7 @@ function AlertItem({ alert }: { alert: OverdueAlert }) {
         <Field label="Aberto em" value={formatDateTime(alert.openedAt)} />
         <Field label="Prazo" value={formatDateTime(alert.dueAt)} />
       </dl>
+      </Link>
     </li>
   );
 }

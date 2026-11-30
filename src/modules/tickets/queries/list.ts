@@ -137,8 +137,10 @@ async function buildWhere(db: Db, f: TicketListFilters, now: Date): Promise<Pris
 
   const opened = dayRange(f.openedFrom, f.openedTo);
   if (opened) and.push({ openedAt: opened });
-  const closed = dayRange(f.closedFrom, f.closedTo);
-  if (closed) and.push({ closedAt: closed });
+  // "Concluídos no período": houve conclusão nesse período, mesmo que o PR tenha
+  // sido reaberto depois. É a mesma regra do card "Concluídos" do Dashboard.
+  const concluded = dayRange(f.closedFrom, f.closedTo);
+  if (concluded) and.push({ events: { some: { type: "STATUS_ALTERADO", toStatus: "CONCLUIDO", createdAt: concluded } } });
 
   return and.length > 0 ? { AND: and } : {};
 }

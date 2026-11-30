@@ -14,6 +14,7 @@ import {
   UserRoundX,
   type LucideIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { cn } from "@/lib/cn";
 import type { Activity, ActivityKind } from "../domain/activity";
@@ -98,7 +99,9 @@ function ActionText({ activity: a }: { activity: Activity }) {
   return (
     <>
       {before}
-      <span className="font-mono text-[11px] font-medium whitespace-nowrap text-gold">{a.ticketNumber}</span>
+      <Link href={`/prs/${a.ticketNumber}`} className="font-mono text-[11px] font-medium whitespace-nowrap text-gold hover:underline">
+        {a.ticketNumber}
+      </Link>
       {rest.join(a.ticketNumber)}
     </>
   );

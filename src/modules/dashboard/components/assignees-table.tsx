@@ -3,10 +3,12 @@
 // Tabela de desempenho por técnico, ordenável pelos títulos das colunas.
 // Os dados chegam prontos do servidor; a ordenação acontece no navegador.
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { ASSIGNEE_SORT_LABEL, sortAssignees, type AssigneeSortKey, type AssigneeStats } from "../domain/assignees";
 import { formatDuration, formatNumber, formatPercent } from "../domain/format";
+import { ticketsHref } from "../domain/links";
 
 type Sort = { key: AssigneeSortKey; direction: "asc" | "desc" };
 
@@ -29,7 +31,11 @@ const COLUMNS: { key: AssigneeSortKey; hint: string }[] = [
   { key: "onTime", hint: "Das conclusões dele, quantas foram até o prazo" },
 ];
 
-export function AssigneesTable({ assignees }: { assignees: AssigneeStats[] }) {
+/**
+ * @param linkOverdue o período termina agora: o número de atrasados leva à
+ *   listagem (que mostra a situação atual).
+ */
+export function AssigneesTable({ assignees, linkOverdue }: { assignees: AssigneeStats[]; linkOverdue: boolean }) {
   const [sort, setSort] = useState<Sort>({ key: "concluded", direction: "desc" });
   const rows = sortAssignees(assignees, sort.key, sort.direction);
 
@@ -88,7 +94,13 @@ export function AssigneesTable({ assignees }: { assignees: AssigneeStats[] }) {
                 <th scope="row" className="sticky left-0 bg-surface py-2.5 pr-3 pl-4 font-medium text-text sm:pl-5">
                   <span className="flex items-center gap-2.5">
                     <Initials name={a.name} />
-                    <span className="whitespace-nowrap">{a.name}</span>
+                    <Link
+                      href={ticketsHref({ assignee: a.userId })}
+                      title={`Ver os PRs de ${a.name}`}
+                      className="whitespace-nowrap hover:text-gold hover:underline"
+                    >
+                      {a.name}
+                    </Link>
                   </span>
                 </th>
                 <Cell>{formatNumber(a.assigned)}</Cell>
@@ -102,7 +114,17 @@ export function AssigneesTable({ assignees }: { assignees: AssigneeStats[] }) {
                   </span>
                 </Cell>
                 <Cell>
-                  <span className={a.overdue > 0 ? "font-semibold text-danger" : undefined}>{formatNumber(a.overdue)}</span>
+                  {linkOverdue && a.overdue > 0 ? (
+                    <Link
+                      href={ticketsHref({ assignee: a.userId, situation: "atrasado" })}
+                      title={`Ver os PRs atrasados de ${a.name}`}
+                      className="font-semibold text-danger hover:underline"
+                    >
+                      {formatNumber(a.overdue)}
+                    </Link>
+                  ) : (
+                    <span className={a.overdue > 0 ? "font-semibold text-danger" : undefined}>{formatNumber(a.overdue)}</span>
+                  )}
                 </Cell>
                 <Cell>{a.avgResolutionMinutes === null ? <Dash /> : formatDuration(a.avgResolutionMinutes)}</Cell>
                 <Cell>{a.onTimePercent === null ? <Dash /> : formatPercent(a.onTimePercent)}</Cell>

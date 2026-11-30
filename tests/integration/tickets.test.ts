@@ -2,8 +2,9 @@
 // Cada teste começa com o banco limpo e os mesmos cadastros de apoio.
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
-import { getRecentActivity, getStatusSnapshot } from "@/modules/dashboard";
-import type { TicketListFilters } from "@/modules/tickets/domain/list-filters";
+import { countConcluded, countRegistered, getIndicatorCards, getRecentActivity, getStatusSnapshot, resolvePeriod } from "@/modules/dashboard";
+import { indicatorLinks } from "@/modules/dashboard/domain/links";
+import { parseListFilters, type TicketListFilters } from "@/modules/tickets/domain/list-filters";
 import { TicketError } from "@/modules/tickets/domain/rules";
 import { getTicketDetail, parseTicketNumber } from "@/modules/tickets/queries/detail";
 import { getTicketSummary, listTickets } from "@/modules/tickets/queries/list";
@@ -561,5 +562,68 @@ describe("detalhes do PR", () => {
       expect(d.timeline.some((e) => e.kind === "comentario")).toBe(false);
     }
     expect(await getTicketDetail(db, "PR-2026-9999", at(50), null)).toBeNull();
+  });
+});
+
+describe("links do Dashboard para a listagem", () => {
+  /** Filtros da listagem a partir do link gerado pelo Dashboard (como a página faria). */
+  function fromHref(href: string) {
+    const params = Object.fromEntries(new URL(href, "http://local").searchParams);
+    return parseListFilters(params).filters;
+  }
+
+  it("Registrados e Concluídos: o total da listagem é o número do card (reaberto conta, cancelado não)", async () => {
+    // d: aberto 09/03, concluído 10/03
+    const d = await open({}, ids.tech, at(-24));
+    await changeTicketStatus(db, ids.tech, { ticketId: d.id, to: "EM_ANDAMENTO" }, { now: at(-23) });
+    await concludeTicket(db, ids.tech, { ticketId: d.id, solution: "Feito" }, { now: at(1) });
+    // a: aberto 10/03, concluído 10/03, reaberto 11/03 e concluído de novo 12/03
+    const a = await open();
+    await changeTicketStatus(db, ids.tech, { ticketId: a.id, to: "EM_ANDAMENTO" }, { now: at(1) });
+    await concludeTicket(db, ids.tech, { ticketId: a.id, solution: "Feito" }, { now: at(2) });
+    await reopenTicket(db, ids.tech, { ticketId: a.id, reason: "Voltou" }, { now: at(30) });
+    await concludeTicket(db, ids.tech, { ticketId: a.id, solution: "Feito de novo" }, { now: at(50) });
+    // b: aberto e cancelado em 11/03 (encerrado, mas não concluído)
+    const b = await open({}, ids.requester, at(24));
+    await cancelTicket(db, ids.tech, { ticketId: b.id, reason: "Duplicado" }, { now: at(25) });
+    // c: aberto e concluído em 12/03
+    const c = await open({}, ids.requester, at(48));
+    await changeTicketStatus(db, ids.tech, { ticketId: c.id, to: "EM_ANDAMENTO" }, { now: at(48.5) });
+    await concludeTicket(db, ids.tech, { ticketId: c.id, solution: "Feito" }, { now: at(49) });
+
+    const now = at(72);
+    for (const [de, ate, registered, concluded] of [
+      ["2026-03-10", "2026-03-11", [a, b], [a, d]],
+      ["2026-03-10", "2026-03-12", [a, b, c], [a, c, d]],
+      ["2026-03-12", "2026-03-12", [c], [a, c]],
+    ] as const) {
+      const range = resolvePeriod({ periodo: "personalizado", de, ate }, now);
+      const links = indicatorLinks(range);
+      const list = async (href: string) => (await listTickets(db, fromHref(href), now)).items.map((t) => t.id).sort();
+
+      expect(await list(links.registered)).toEqual(registered.map((t) => t.id).sort());
+      expect(await countRegistered(db, range.current)).toBe(registered.length);
+      expect(await list(links.concluded)).toEqual(concluded.map((t) => t.id).sort());
+      expect(await countConcluded(db, range.current)).toBe(concluded.length);
+    }
+  });
+
+  it("cards de situação (período até hoje) batem com a listagem", async () => {
+    const a = await open({ priorityId: ids.critica });
+    await changeTicketStatus(db, ids.tech, { ticketId: a.id, to: "EM_ANDAMENTO" }, { now: at(1) });
+    const b = await open({}, ids.requester, at(2));
+    await changeTicketStatus(db, ids.tech, { ticketId: b.id, to: "PENDENTE", detail: "Aguardando" }, { now: at(3) });
+    await open({}, ids.requester, at(4));
+
+    const now = at(6);
+    const range = resolvePeriod({ periodo: "7d" }, now);
+    const links = indicatorLinks(range);
+    const cards = await getIndicatorCards(db, range);
+    const total = async (href: string | null) => (await listTickets(db, fromHref(href!), now)).total;
+    expect(await total(links.open)).toBe(cards.open.current);
+    expect(await total(links.inProgress)).toBe(cards.inProgress.current);
+    expect(await total(links.pending)).toBe(cards.pending.current);
+    expect(await total(links.overdue)).toBe(cards.overdue.current);
+    expect(cards.overdue.current).toBe(1); // "a" (crítica, 4h) venceu às 13:00
   });
 });
