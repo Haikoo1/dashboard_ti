@@ -5,6 +5,8 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { HISTORY_DEFAULT_DIRECTION, parseHistoryFilters, type HistoryFilters } from "@/modules/history/domain/filters";
 import { getTicketHistory } from "@/modules/history/queries/detail";
 import { listHistory } from "@/modules/history/queries/list";
+import { getRecurrenceReport } from "@/modules/history/queries/recurrence";
+import { parseRecurrenceFilters } from "@/modules/history/domain/recurrence-filters";
 import { searchSolutions } from "@/modules/history/queries/solutions";
 import {
   assignTicket,
@@ -255,5 +257,41 @@ describe("pesquisa de soluções", () => {
     const beyond = await search({ page: 5 });
     expect(beyond).toMatchObject({ page: 1, total: 3 });
     expect(beyond.items).toHaveLength(3);
+  });
+});
+
+describe("problemas recorrentes", () => {
+  it("agrupa PRs semelhantes do período, com panorama por categoria, setor e mês", async () => {
+    const day = (d: number) => new Date(Date.UTC(2026, 3, d, 15)); // abril/2026, 12h em Brasília
+    const open = (title: string, requesterId: number, categoryId: number, d: number) =>
+      createTicket(db, requesterId, { title, description: "Descrição do problema.", requesterId, categoryId, priorityId: ids.baixa }, { now: day(d) });
+    await open("Impressora não imprime", ids.ana, ids.impressoras, 1);
+    await open("Impressoras não imprimem", ids.joao, ids.impressoras, 2);
+    await open("Impressora nao imprime", ids.ana, ids.hardware, 20);
+    await open("Papel atolado na impressora", ids.ana, ids.impressoras, 3); // mesma categoria, outro problema
+    await open("Usuário bloqueado", ids.joao, ids.hardware, 4);
+    await open("Usuários bloqueados", ids.joao, ids.hardware, 5);
+
+    const filters = { ...parseRecurrenceFilters({ de: "2026-04-01", ate: "2026-04-30" }).filters, min: 2 };
+    const r = await getRecurrenceReport(db, filters, day(28));
+    expect(r).toMatchObject({ analyzed: 6, limited: false, recurringTickets: 5 });
+    expect(r.groups.map((g) => [g.label, g.count])).toEqual([
+      ["Impressora não imprime", 3],
+      ["Usuário bloqueado", 2],
+    ]);
+    expect(r.byCategory).toEqual([
+      { name: "Hardware", total: 3, recurring: 3 },
+      { name: "Impressoras", total: 3, recurring: 2 },
+    ]);
+    expect(r.bySector.map((s) => [s.name, s.total, s.recurring])).toEqual([
+      ["Recursos Humanos", 3, 3],
+      ["Financeiro", 3, 2],
+    ]);
+    expect(r.monthly).toEqual([{ month: "2026-04", total: 6, recurring: 5 }]);
+
+    // Filtro por setor e mínimo maior.
+    const onlyFin = await getRecurrenceReport(db, { ...filters, sectorId: ids.fin }, day(28));
+    expect(onlyFin.groups.map((g) => [g.label, g.count])).toEqual([["Impressora não imprime", 2]]);
+    expect((await getRecurrenceReport(db, { ...filters, min: 3 }, day(28))).groups).toHaveLength(1);
   });
 });

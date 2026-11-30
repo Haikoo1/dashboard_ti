@@ -64,7 +64,11 @@ export async function HistoryDetailView({ number: rawNumber, tab, origin }: Prop
   const now = new Date();
   const history = number ? await getTicketHistory(db, number, now, access.viewer) : null;
   const back = origin || "/historico";
-  const backLabel = back.startsWith("/historico/solucoes") ? "Voltar para as soluções" : "Voltar para a consulta";
+  const backLabel = back.startsWith("/historico/solucoes")
+    ? "Voltar para as soluções"
+    : back.startsWith("/historico/recorrentes")
+      ? "Voltar para os problemas recorrentes"
+      : "Voltar para a consulta";
   if (!history) return <NotFound number={number ?? rawNumber} back={back} />;
 
   const { detail } = history;

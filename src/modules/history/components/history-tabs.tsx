@@ -1,7 +1,7 @@
 "use client";
 
 // Abas do módulo Histórico. Novas áreas entram aqui conforme forem liberadas.
-import { Lightbulb, Search } from "lucide-react";
+import { Lightbulb, Repeat, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 const TABS = [
   { href: "/historico", label: "Consulta", icon: Search },
   { href: "/historico/solucoes", label: "Soluções", icon: Lightbulb },
+  { href: "/historico/recorrentes", label: "Recorrentes", icon: Repeat },
 ] as const;
 
 /** Rotas das abas que não são a consulta (para a consulta não ficar ativa nelas). */
