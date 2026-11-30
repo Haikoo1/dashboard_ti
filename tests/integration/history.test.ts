@@ -1,0 +1,158 @@
+// Testes do módulo Histórico contra o banco de TESTES (gestao_ti_test).
+// Os PRs são criados pelo service real, como acontece no sistema.
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { PrismaClient } from "@/generated/prisma/client";
+import { HISTORY_DEFAULT_DIRECTION, parseHistoryFilters, type HistoryFilters } from "@/modules/history/domain/filters";
+import { listHistory } from "@/modules/history/queries/list";
+import {
+  assignTicket,
+  cancelTicket,
+  changeTicketStatus,
+  concludeTicket,
+  createTicket,
+  reopenTicket,
+} from "@/modules/tickets/service/ticket-service";
+import { createTestDb, mar, resetDatabase } from "../helpers/scenario";
+
+const db: PrismaClient = createTestDb();
+afterAll(() => db.$disconnect());
+
+const H = 60 * 60_000;
+const T0 = mar(10, 9); // 10/03/2026 09:00 em Brasília
+const at = (hours: number) => new Date(T0.getTime() + hours * H);
+
+const ids = {} as Record<"tech" | "tech2" | "ana" | "joao" | "fin" | "rh" | "alta" | "baixa" | "hardware" | "impressoras", number>;
+const t = {} as Record<"impressora" | "computador" | "senha" | "teclado" | "aberto" | "acao", { id: number; number: string }>;
+
+/**
+ * Cenário (criado uma vez; os testes só leem):
+ * - impressora: aberto 10/03 (Ana/Financeiro), concluído em 2h, reaberto, concluído de novo em 30h
+ * - computador: aberto 11/03, transferido Tecnico Um → Tecnico Dois, concluído em 5h
+ * - senha: aberto 12/03 (João/RH), cancelado em 12/03
+ * - teclado: aberto 12/03, atribuído e depois responsável removido (pendente) → "último responsável"
+ * - aberto: aberto 13/03, nunca atribuído
+ * - acao: "Configuração de ação" (acentos), concluído em 1h
+ */
+beforeAll(async () => {
+  await resetDatabase(db);
+  const ti = await db.sector.create({ data: { name: "TI" } });
+  const fin = await db.sector.create({ data: { name: "Financeiro" } });
+  const rh = await db.sector.create({ data: { name: "Recursos Humanos" } });
+  const user = (name: string, role: "TECNICO" | "SOLICITANTE", sectorId: number) =>
+    db.user.create({ data: { name, email: `${name.toLowerCase().replace(/\s/g, ".")}@teste.local`, role, sectorId } });
+  const [tech, tech2, ana, joao] = [
+    await user("Tecnico Um", "TECNICO", ti.id),
+    await user("Tecnico Dois", "TECNICO", ti.id),
+    await user("Ana Souza", "SOLICITANTE", fin.id),
+    await user("João Lima", "SOLICITANTE", rh.id),
+  ];
+  const alta = await db.priority.create({ data: { name: "Alta", level: 2, color: "#f97316", responseSlaMinutes: 120, resolutionSlaMinutes: 480 } });
+  const baixa = await db.priority.create({ data: { name: "Baixa", level: 4, color: "#6b7280", responseSlaMinutes: 480, resolutionSlaMinutes: 4320 } });
+  const hardware = await db.category.create({ data: { name: "Hardware" } });
+  const impressoras = await db.category.create({ data: { name: "Impressoras" } });
+  Object.assign(ids, { tech: tech.id, tech2: tech2.id, ana: ana.id, joao: joao.id, fin: fin.id, rh: rh.id, alta: alta.id, baixa: baixa.id, hardware: hardware.id, impressoras: impressoras.id });
+
+  const open = (title: string, requesterId: number, categoryId: number, priorityId: number, now: Date) =>
+    createTicket(db, requesterId, { title, description: "Descrição do problema relatado.", requesterId, categoryId, priorityId }, { now });
+  const start = (id: number, by: number, now: Date) => changeTicketStatus(db, by, { ticketId: id, to: "EM_ANDAMENTO" }, { now });
+
+  t.impressora = await open("Impressora não imprime", ana.id, impressoras.id, alta.id, at(0));
+  await start(t.impressora.id, tech.id, at(1));
+  await concludeTicket(db, tech.id, { ticketId: t.impressora.id, solution: "Spooler reiniciado" }, { now: at(2) });
+  await reopenTicket(db, tech.id, { ticketId: t.impressora.id, reason: "Voltou a falhar" }, { now: at(20) });
+  await concludeTicket(db, tech.id, { ticketId: t.impressora.id, solution: "Driver reinstalado" }, { now: at(30) });
+
+  t.computador = await open("Computador não liga", ana.id, hardware.id, baixa.id, at(24));
+  await start(t.computador.id, tech.id, at(25));
+  await assignTicket(db, tech.id, { ticketId: t.computador.id, assigneeId: tech2.id, reason: "Especialista" }, { now: at(26) });
+  await concludeTicket(db, tech2.id, { ticketId: t.computador.id, solution: "Fonte trocada" }, { now: at(29) });
+
+  t.senha = await open("Redefinição de senha", joao.id, hardware.id, alta.id, at(48));
+  await cancelTicket(db, tech.id, { ticketId: t.senha.id, reason: "Duplicado" }, { now: at(49) });
+
+  t.teclado = await open("Teclado falhando", joao.id, hardware.id, baixa.id, at(50));
+  await assignTicket(db, tech2.id, { ticketId: t.teclado.id, assigneeId: tech2.id }, { now: at(51) });
+  await changeTicketStatus(db, tech2.id, { ticketId: t.teclado.id, to: "PENDENTE", detail: "Aguardando peça" }, { now: at(52) });
+  await assignTicket(db, tech2.id, { ticketId: t.teclado.id, assigneeId: null }, { now: at(53) });
+
+  t.aberto = await open("Monitor piscando", ana.id, hardware.id, baixa.id, at(72));
+
+  t.acao = await open("Configuração de ação no ERP", joao.id, hardware.id, alta.id, at(73));
+  await start(t.acao.id, tech.id, at(73.5));
+  await concludeTicket(db, tech.id, { ticketId: t.acao.id, solution: "Feito" }, { now: at(74) });
+});
+
+/** Filtros como a tela monta: cada ordenação com a sua direção padrão, salvo indicação. */
+const filters = (f: Partial<HistoryFilters> = {}): HistoryFilters => {
+  const base = parseHistoryFilters({}).filters;
+  const sort = f.sort ?? base.sort;
+  return { ...base, direction: HISTORY_DEFAULT_DIRECTION[sort], ...f };
+};
+const numbers = async (f: Partial<HistoryFilters>) => (await listHistory(db, filters(f))).items.map((i) => i.number);
+
+describe("listagem histórica", () => {
+  it("mostra todos os PRs (inclusive em andamento), com resumo e as colunas do histórico", async () => {
+    const r = await listHistory(db, filters());
+    expect(r.summary).toEqual({ total: 6, concluded: 3, cancelled: 1, reopened: 1, avgResolutionMinutes: Math.round(((30 + 5 + 1) * 60) / 3) });
+    const byNumber = new Map(r.items.map((i) => [i.number, i]));
+    // Reaberto: tempo até a última conclusão (30h).
+    expect(byNumber.get(t.impressora.number)).toMatchObject({ reopened: true, resolutionMinutes: 30 * 60, closedAt: at(30), assignments: 1 });
+    expect(byNumber.get(t.computador.number)).toMatchObject({ assignments: 2, assignee: { name: "Tecnico Dois", current: true }, resolutionMinutes: 5 * 60 });
+    // Cancelado: encerrado, sem tempo de resolução.
+    expect(byNumber.get(t.senha.number)).toMatchObject({ status: "CANCELADO", closedAt: at(49), resolutionMinutes: null });
+    // Responsável removido: mostra o último registrado no histórico.
+    expect(byNumber.get(t.teclado.number)).toMatchObject({ status: "PENDENTE", assignee: { name: "Tecnico Dois", current: false } });
+    expect(byNumber.get(t.aberto.number)).toMatchObject({ assignee: null, closedAt: null, resolutionMinutes: null });
+  });
+
+  it("pesquisa por número, título (sem acentos) e solicitante", async () => {
+    expect(await numbers({ q: t.senha.number, field: "numero" })).toEqual([t.senha.number]);
+    expect(await numbers({ q: "impressora NAO", field: "titulo" })).toEqual([t.impressora.number]);
+    expect(await numbers({ q: "configuracao acao" })).toEqual([t.acao.number]);
+    expect((await numbers({ q: "joão", field: "solicitante" })).sort()).toEqual([t.senha.number, t.teclado.number, t.acao.number].sort());
+    // Campo restrito: o nome do solicitante não é procurado no título.
+    expect(await numbers({ q: "joao", field: "titulo" })).toEqual([]);
+    // Curingas são tratados como texto.
+    expect(await numbers({ q: "%" })).toEqual([]);
+  });
+
+  it("filtros combinados, filtros rápidos e responsável atual ou último", async () => {
+    expect((await numbers({ status: "encerrados" })).sort()).toEqual([t.impressora.number, t.computador.number, t.senha.number, t.acao.number].sort());
+    expect(await numbers({ reopened: true })).toEqual([t.impressora.number]);
+    expect(await numbers({ multipleAssignees: true })).toEqual([t.computador.number]);
+    expect(await numbers({ assigneeId: ids.tech2, status: "PENDENTE" })).toEqual([t.teclado.number]);
+    expect((await numbers({ sectorId: ids.rh, categoryId: ids.hardware, priorityId: ids.alta })).sort()).toEqual([t.senha.number, t.acao.number].sort());
+    expect(await numbers({ status: "encerrados", sectorId: ids.fin, q: "computador" })).toEqual([t.computador.number]);
+  });
+
+  it("períodos de abertura e de encerramento em dias inteiros (Brasília)", async () => {
+    expect(await numbers({ openedFrom: "2026-03-12", openedTo: "2026-03-12", sort: "numero", direction: "asc" })).toEqual([t.senha.number, t.teclado.number]);
+    // Encerrado em 11/03: computador (concluído 11/03 14h) — a impressora foi reaberta e reencerrada em 11/03 15h.
+    expect((await numbers({ closedFrom: "2026-03-11", closedTo: "2026-03-11" })).sort()).toEqual([t.impressora.number, t.computador.number].sort());
+    expect(await numbers({ closedFrom: "2026-03-12" })).toEqual([t.senha.number, t.acao.number].sort((a, b) => (a < b ? 1 : -1)));
+  });
+
+  it("ordenação por data, número, prioridade e tempo de resolução", async () => {
+    expect(await numbers({})).toEqual([t.acao, t.aberto, t.teclado, t.senha, t.computador, t.impressora].map((x) => x.number));
+    expect(await numbers({ sort: "numero", direction: "asc" })).toEqual([t.impressora, t.computador, t.senha, t.teclado, t.aberto, t.acao].map((x) => x.number));
+    const byPriority = (await listHistory(db, filters({ sort: "prioridade" }))).items.map((i) => i.priority.name);
+    expect(byPriority).toEqual(["Alta", "Alta", "Alta", "Baixa", "Baixa", "Baixa"]);
+    // Maiores resoluções primeiro; sem resolução por último.
+    expect((await numbers({ sort: "resolucao" })).slice(0, 3)).toEqual([t.impressora.number, t.computador.number, t.acao.number]);
+    expect((await numbers({ sort: "resolucao", direction: "asc" })).slice(0, 3)).toEqual([t.acao.number, t.computador.number, t.impressora.number]);
+    expect((await numbers({ sort: "encerramento" })).slice(0, 4)).toEqual([t.acao.number, t.senha.number, t.impressora.number, t.computador.number]);
+  });
+
+  it("paginação: 20 por página; página além do fim volta para a última", async () => {
+    for (let i = 0; i < 20; i++) {
+      await createTicket(db, ids.ana, { title: `Extra ${i}`, description: "Descrição do problema.", requesterId: ids.ana, categoryId: ids.hardware, priorityId: ids.baixa }, { now: at(100 + i) });
+    }
+    const p1 = await listHistory(db, filters());
+    expect(p1).toMatchObject({ page: 1, pageCount: 2, pageSize: 20, summary: { total: 26 } });
+    expect(p1.items).toHaveLength(20);
+    const p9 = await listHistory(db, filters({ page: 9 }));
+    expect(p9.page).toBe(2);
+    expect(p9.items).toHaveLength(6);
+    expect(new Set([...p1.items, ...p9.items].map((i) => i.id)).size).toBe(26);
+  });
+});
