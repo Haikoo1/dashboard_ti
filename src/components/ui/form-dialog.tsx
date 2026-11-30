@@ -116,8 +116,10 @@ export function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-medium text-muted">{label}</span>
-      <span className={cn("block", invalid && "[&_input]:border-danger/60 [&_select]:border-danger/60")}>{children}</span>
+      <span className={cn("mb-1.5 block text-xs font-medium", invalid ? "text-danger" : "text-muted")}>{label}</span>
+      <span className={cn("block", invalid && "[&_input]:border-danger/60 [&_select]:border-danger/60 [&_textarea]:border-danger/60")}>
+        {children}
+      </span>
       {hint && <span className="mt-1 block text-[11px] text-faint">{hint}</span>}
     </label>
   );

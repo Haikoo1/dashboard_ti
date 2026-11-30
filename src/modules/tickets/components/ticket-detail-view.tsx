@@ -12,6 +12,7 @@ import {
   SearchX,
   Timer,
   UserRound,
+  UserRoundSearch,
   UserRoundCog,
   type LucideIcon,
 } from "lucide-react";
@@ -27,9 +28,12 @@ import { formatDateTime, formatDuration, formatRelative } from "@/modules/dashbo
 import { isDatabaseReachable } from "@/modules/dashboard/queries/shared";
 import { getCurrentUser } from "@/modules/people/current-user";
 import { ROLE_LABEL } from "@/modules/people/domain";
+import { availableActions, type TicketActions } from "../domain/available-actions";
+import { isStaff } from "../domain/rules";
 import type { TimelineEntry } from "../domain/timeline";
 import { getTicketDetail, parseTicketNumber, type TicketComment, type TicketDetail } from "../queries/detail";
 import { BackToList } from "./new-ticket-view";
+import { CommentForm, TicketActionsCard, type ActionOptions } from "./ticket-actions";
 import { PriorityTag, SlaTag, StatusBadge } from "./ticket-badges";
 
 export async function TicketDetailView({ number: rawNumber, created }: { number: string; created: boolean }) {
@@ -43,6 +47,12 @@ export async function TicketDetailView({ number: rawNumber, created }: { number:
   if (!ticket) return <TicketNotFound number={number ?? rawNumber} />;
 
   const openedBy = ticket.timeline.find((e) => e.kind === "aberto")?.actorName;
+  const actions = availableActions(
+    { status: ticket.status, closedAt: ticket.closedAt, assigneeId: ticket.assignee?.id ?? null, requesterId: ticket.requester.id },
+    viewer,
+    now,
+  );
+  const options = viewer && isStaff(viewer.role) ? await loadActionOptions(viewer.id) : null;
 
   return (
     <div className="space-y-5">
@@ -81,11 +91,33 @@ export async function TicketDetailView({ number: rawNumber, created }: { number:
           <Card icon={<ClipboardList className="size-4" />} title="Descrição">
             <p className="text-sm leading-relaxed whitespace-pre-wrap text-text">{ticket.description}</p>
           </Card>
-          <Comments ticket={ticket} now={now} />
+          <Comments ticket={ticket} now={now} actions={actions} hasViewer={viewer !== null} />
           <Timeline entries={ticket.timeline} now={now} />
         </div>
 
         <aside className="space-y-5">
+          {options ? (
+            <TicketActionsCard
+              ticket={{
+                id: ticket.id,
+                updatedAt: ticket.updatedAt,
+                status: ticket.status,
+                title: ticket.title,
+                description: ticket.description,
+                categoryId: ticket.categoryId,
+                priorityId: ticket.priorityId,
+                assigneeId: ticket.assignee?.id ?? null,
+                openedAt: ticket.openedAt,
+                dueAt: ticket.dueAt,
+                responseDueAt: ticket.responseDueAt,
+                firstResponseAt: ticket.firstResponseAt,
+              }}
+              actions={actions}
+              options={options}
+            />
+          ) : (
+            !viewer && <ChooseUserHint />
+          )}
           <Deadlines ticket={ticket} />
           <Service ticket={ticket} />
           <Requester ticket={ticket} />
@@ -256,7 +288,7 @@ function EmailLink({ email, inline = false }: { email: string; inline?: boolean 
 // Comentários
 // ---------------------------------------------------------------------------
 
-function Comments({ ticket, now }: { ticket: TicketDetail; now: Date }) {
+function Comments({ ticket, now, actions, hasViewer }: { ticket: TicketDetail; now: Date; actions: TicketActions; hasViewer: boolean }) {
   const count = ticket.comments.length;
   return (
     <Card
@@ -272,6 +304,15 @@ function Comments({ ticket, now }: { ticket: TicketDetail; now: Date }) {
             <CommentItem key={c.id} comment={c} now={now} />
           ))}
         </ol>
+      )}
+      {actions.comment ? (
+        <CommentForm ticketId={ticket.id} />
+      ) : (
+        <p className="mt-4 border-t border-border pt-4 text-xs text-faint">
+          {hasViewer
+            ? "Somente o solicitante deste PR e a equipe de TI podem comentar."
+            : "Escolha o usuário atual (canto superior direito) para comentar."}
+        </p>
       )}
     </Card>
   );
@@ -445,6 +486,32 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
       <dt className="text-faint">{label}</dt>
       <dd className="mt-0.5 font-medium text-text">{children}</dd>
     </div>
+  );
+}
+
+/** Técnicos, categorias e prioridades ativos, para os diálogos de ação. */
+async function loadActionOptions(viewerId: number): Promise<ActionOptions> {
+  const [technicians, categories, priorities] = await Promise.all([
+    db.user.findMany({ where: { active: true, role: { in: ["TECNICO", "ADMIN"] } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.category.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.priority.findMany({
+      where: { active: true },
+      orderBy: { level: "asc" },
+      select: { id: true, name: true, color: true, level: true, responseSlaMinutes: true, resolutionSlaMinutes: true },
+    }),
+  ]);
+  return { viewerId, technicians, categories, priorities };
+}
+
+function ChooseUserHint() {
+  return (
+    <section className="flex gap-3 rounded-xl border border-warning/30 bg-warning/8 p-4 text-xs text-warning">
+      <UserRoundSearch className="size-5 shrink-0" aria-hidden />
+      <p>
+        <span className="block font-semibold">Nenhum usuário escolhido</span>
+        <span className="text-muted">Escolha o usuário atual no canto superior direito para atender, alterar ou comentar este PR.</span>
+      </p>
+    </section>
   );
 }
 

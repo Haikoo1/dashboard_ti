@@ -38,6 +38,8 @@ export type TicketDetail = {
   critical: boolean;
   priority: { name: string; color: string; level: number; responseSlaMinutes: number; resolutionSlaMinutes: number };
   category: string;
+  categoryId: number;
+  priorityId: number;
   /** Setor registrado na abertura (fato histórico, não muda com o cadastro). */
   sector: string;
   requester: { id: number; name: string; email: string; active: boolean };
@@ -86,6 +88,8 @@ export async function getTicketDetail(
       dueAt: true,
       assigneeId: true,
       requesterId: true,
+      categoryId: true,
+      priorityId: true,
       priority: { select: { name: true, color: true, level: true, responseSlaMinutes: true, resolutionSlaMinutes: true } },
       category: { select: { name: true } },
       sector: { select: { name: true } },
@@ -147,6 +151,8 @@ export async function getTicketDetail(
     critical: ticket.priority.level === CRITICAL_LEVEL,
     priority: ticket.priority,
     category: ticket.category.name,
+    categoryId: ticket.categoryId,
+    priorityId: ticket.priorityId,
     sector: ticket.sector.name,
     requester: ticket.requester,
     assignee: ticket.assignee,
