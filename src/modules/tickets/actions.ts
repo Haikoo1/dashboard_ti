@@ -66,7 +66,7 @@ export async function createTicketAction(_prev: Result | null, form: FormData): 
 export async function assignTicketAction(_prev: Result | null, form: FormData): Promise<Result> {
   return run(form, "assigneeId", async (actorId, v) => {
     const assigneeId = v.assigneeId ? Number(v.assigneeId) : null;
-    await assignTicket(db, actorId, { ticketId: ticketId(v), assigneeId, expectedUpdatedAt: expected(v) });
+    await assignTicket(db, actorId, { ticketId: ticketId(v), assigneeId, reason: v.reason, expectedUpdatedAt: expected(v) });
     return assigneeId === null ? "Responsável removido." : "Responsável atualizado.";
   });
 }
@@ -111,7 +111,12 @@ export async function reopenTicketAction(_prev: Result | null, form: FormData): 
 export async function changePriorityAction(_prev: Result | null, form: FormData): Promise<Result> {
   return run(form, "priorityId", async (actorId, v) => {
     if (!v.priorityId) throw new TicketError("DADOS_INVALIDOS", "Escolha a nova prioridade.", "priorityId");
-    await changeTicketPriority(db, actorId, { ticketId: ticketId(v), priorityId: Number(v.priorityId), expectedUpdatedAt: expected(v) });
+    await changeTicketPriority(db, actorId, {
+      ticketId: ticketId(v),
+      priorityId: Number(v.priorityId),
+      reason: v.reason,
+      expectedUpdatedAt: expected(v),
+    });
     return "Prioridade alterada e prazos recalculados.";
   });
 }

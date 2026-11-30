@@ -69,13 +69,14 @@ export function describeTimelineEvent(e: TimelineEventInput): TimelineEntry {
           ...base,
           kind: "responsavel_removido",
           action: e.fromAssigneeName ? `removeu o responsável (${e.fromAssigneeName})` : "removeu o responsável",
+          notes: reasonNote(e),
         };
       }
       const action = e.toAssigneeId === e.actorId ? "assumiu o atendimento" : `atribuiu o PR a ${e.toAssigneeName ?? "outro técnico"}`;
       const changes = e.fromAssigneeName
         ? [{ label: "Responsável", from: e.fromAssigneeName, to: e.toAssigneeName ?? "—" }]
         : [];
-      return { ...base, kind: "atribuido", action, changes };
+      return { ...base, kind: "atribuido", action, changes, notes: reasonNote(e) };
     }
 
     case "PRIORIDADE_ALTERADA": {
@@ -95,6 +96,7 @@ export function describeTimelineEvent(e: TimelineEventInput): TimelineEntry {
         kind: "prioridade",
         action: `alterou a prioridade de ${e.fromPriorityName ?? "—"} para ${e.toPriorityName ?? "—"}`,
         changes,
+        notes: reasonNote(e),
       };
     }
 
@@ -127,6 +129,11 @@ export function describeTimelineEvent(e: TimelineEventInput): TimelineEntry {
     case "DADOS_ALTERADOS":
       return { ...base, kind: "editado", action: "editou as informações do PR", changes: describeDataChanges(e.changes) };
   }
+}
+
+/** Motivo informado na transferência de responsável ou na mudança de prioridade (opcional). */
+function reasonNote(e: TimelineEventInput): TimelineNote[] {
+  return e.detail ? [{ label: "Motivo", text: e.detail }] : [];
 }
 
 /** Lê o JSON de "alteracoes" com segurança (valores inesperados viram "—"). */

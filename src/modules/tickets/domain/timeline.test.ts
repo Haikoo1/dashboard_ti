@@ -113,6 +113,16 @@ describe("describeTimelineEvent", () => {
     expect(describeTimelineEvent(ev({ type: "DADOS_ALTERADOS", changes: "x" })).changes).toEqual([]);
   });
 
+  it("motivo opcional de transferência e de prioridade aparece como nota", () => {
+    expect(
+      describeTimelineEvent(ev({ type: "ATRIBUIDO", fromAssigneeName: "Bia", toAssigneeId: 20, toAssigneeName: "Caio", detail: "Férias" })).notes,
+    ).toEqual([{ label: "Motivo", text: "Férias" }]);
+    expect(describeTimelineEvent(ev({ type: "PRIORIDADE_ALTERADA", fromPriorityName: "Baixa", toPriorityName: "Alta", detail: "Impacto" })).notes).toEqual([
+      { label: "Motivo", text: "Impacto" },
+    ]);
+    expect(describeTimelineEvent(ev({ type: "ATRIBUIDO", toAssigneeId: 10, toAssigneeName: "Ana" })).notes).toEqual([]);
+  });
+
   it("comentário aponta para o comentário", () => {
     expect(describeTimelineEvent(ev({ type: "COMENTARIO", commentId: 7 }))).toMatchObject({ kind: "comentario", commentId: 7 });
   });

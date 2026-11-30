@@ -262,6 +262,7 @@ function AssignDialog({ ticket, onSuccess, options, canUnassign }: DialogProps &
           viewerId={viewerIsTech ? options.viewerId : null}
           canUnassign={canUnassign}
           invalid={errorField === "assigneeId"}
+          reason={values?.reason}
         />
       )}
     </FormDialog>
@@ -275,6 +276,7 @@ function AssigneePicker({
   viewerId,
   canUnassign,
   invalid,
+  reason,
 }: {
   ticket: ActionTicket;
   technicians: ActionOptions["technicians"];
@@ -282,6 +284,7 @@ function AssigneePicker({
   viewerId: number | null;
   canUnassign: boolean;
   invalid: boolean;
+  reason: string | undefined;
 }) {
   const [value, setValue] = useState(initial);
   return (
@@ -311,6 +314,7 @@ function AssigneePicker({
           )}
         </div>
       </Field>
+      <ReasonField defaultValue={reason} hint="Ex.: redistribuição da carga, especialidade do técnico, férias." />
       {ticket.status === "EM_ANDAMENTO" && <Hint>Em andamento, o PR precisa de responsável: só é possível trocar.</Hint>}
     </>
   );
@@ -327,7 +331,14 @@ function PriorityDialog({ ticket, onSuccess, options }: DialogProps & { options:
       onSuccess={onSuccess}
     >
       {({ errorField, values }) => (
-        <PriorityPicker key={ticket.updatedAt.getTime()} ticket={ticket} priorities={options.priorities} initial={values?.priorityId ?? ""} invalid={errorField === "priorityId"} />
+        <PriorityPicker
+          key={ticket.updatedAt.getTime()}
+          ticket={ticket}
+          priorities={options.priorities}
+          initial={values?.priorityId ?? ""}
+          invalid={errorField === "priorityId"}
+          reason={values?.reason}
+        />
       )}
     </FormDialog>
   );
@@ -338,11 +349,13 @@ function PriorityPicker({
   priorities,
   initial,
   invalid,
+  reason,
 }: {
   ticket: ActionTicket;
   priorities: ActionOptions["priorities"];
   initial: string;
   invalid: boolean;
+  reason: string | undefined;
 }) {
   const [selected, setSelected] = useState(initial);
   // A prévia usa o horário do momento da escolha (lido no navegador, nunca no servidor:
@@ -406,6 +419,7 @@ function PriorityPicker({
           Mais urgente: o prazo encurta a partir de agora (nunca aumenta). Menos urgente: abertura + novo SLA. O valor definitivo é calculado ao salvar.
         </p>
       </div>
+      <ReasonField defaultValue={reason} hint="Ex.: impacto maior do que o informado na abertura." />
     </>
   );
 }
@@ -533,6 +547,15 @@ export function CommentForm({ ticketId }: { ticketId: number }) {
 // ---------------------------------------------------------------------------
 // Peças
 // ---------------------------------------------------------------------------
+
+/** Motivo opcional, registrado no histórico junto com a alteração. */
+function ReasonField({ defaultValue, hint }: { defaultValue: string | undefined; hint: string }) {
+  return (
+    <Field label="Motivo (opcional)" hint={hint}>
+      <textarea name="reason" rows={2} maxLength={LIMITS.detailMax} defaultValue={defaultValue} className={textarea} />
+    </Field>
+  );
+}
 
 function Confirm({ invalid, defaultChecked, children }: { invalid: boolean; defaultChecked: boolean; children: ReactNode }) {
   return (

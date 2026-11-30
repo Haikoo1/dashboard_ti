@@ -664,3 +664,34 @@ describe("integridade do histórico (validação final)", () => {
     expect(broken.generalProblems).toContainEqual(expect.stringContaining("contador de 2026 = 2"));
   });
 });
+
+describe("motivo opcional (transferência e prioridade)", () => {
+  it("grava o motivo no histórico; vazio ou só espaços fica sem motivo", async () => {
+    const t = await open();
+    await assignTicket(db, ids.tech, { ticketId: t.id, assigneeId: ids.tech, reason: "   " }, { now: at(1) });
+    await assignTicket(db, ids.tech, { ticketId: t.id, assigneeId: ids.tech2, reason: "  Técnico com mais experiência.  " }, { now: at(2) });
+    await changeTicketPriority(db, ids.tech2, { ticketId: t.id, priorityId: ids.critica, reason: "Afeta o setor inteiro." }, { now: at(3) });
+    await changeTicketPriority(db, ids.tech2, { ticketId: t.id, priorityId: ids.media }, { now: at(4) });
+
+    const ev = await events(t.id);
+    expect(ev.filter((e) => e.type !== "CRIADO").map((e) => [e.type, e.detail])).toEqual([
+      ["ATRIBUIDO", null],
+      ["ATRIBUIDO", "Técnico com mais experiência."],
+      ["PRIORIDADE_ALTERADA", "Afeta o setor inteiro."],
+      ["PRIORIDADE_ALTERADA", null],
+    ]);
+    // O motivo aparece na linha do tempo dos detalhes.
+    const detail = (await getTicketDetail(db, t.number, at(5), { role: "TECNICO" }))!;
+    expect(detail.timeline[2].notes).toEqual([{ label: "Motivo", text: "Técnico com mais experiência." }]);
+    expect(detail.timeline[3].notes).toEqual([{ label: "Motivo", text: "Afeta o setor inteiro." }]);
+    // Integridade preservada.
+    expect((await checkIntegrity(db, at(5))).ticketProblems).toEqual([]);
+  });
+
+  it("motivo longo demais é recusado sem gravar nada", async () => {
+    const t = await open();
+    const before = await counts();
+    await expectError(assignTicket(db, ids.tech, { ticketId: t.id, assigneeId: ids.tech, reason: "x".repeat(5001) }, { now: at(1) }), "DADOS_INVALIDOS");
+    expect(await counts()).toEqual(before);
+  });
+});

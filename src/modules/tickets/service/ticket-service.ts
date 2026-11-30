@@ -34,6 +34,7 @@ import {
   detailSchema,
   editTicketSchema,
   notesSchema,
+  optionalReasonSchema,
   type CreateTicketInput,
   type EditTicketInput,
 } from "../domain/schemas";
@@ -121,14 +122,15 @@ async function nextTicketNumber(tx: Tx, year: number): Promise<string> {
 // Responsável
 // ---------------------------------------------------------------------------
 
-/** Atribui, troca ou remove (assigneeId = null) o responsável. */
+/** Atribui, troca ou remove (assigneeId = null) o responsável. O motivo é opcional. */
 export async function assignTicket(
   db: Db,
   actorId: number,
-  input: { ticketId: number; assigneeId: number | null } & Expected,
+  input: { ticketId: number; assigneeId: number | null; reason?: string } & Expected,
   opts: Options = {},
 ): Promise<Ticket> {
   const now = opts.now ?? new Date();
+  const reason = parse(optionalReasonSchema, input.reason) || null;
   return db.$transaction(async (tx) => {
     const actor = await loadStaffActor(tx, actorId);
     const ticket = await lockTicket(tx, input.ticketId, input.expectedUpdatedAt);
@@ -153,6 +155,7 @@ export async function assignTicket(
         type: "ATRIBUIDO",
         fromAssigneeId: ticket.assigneeId,
         toAssigneeId: assignee?.id ?? null,
+        detail: reason,
         createdAt: now,
       },
     });
@@ -285,14 +288,15 @@ export async function reopenTicket(
 // Prioridade
 // ---------------------------------------------------------------------------
 
-/** Muda a prioridade e recalcula os prazos pela política aprovada (ver domain/sla.ts). */
+/** Muda a prioridade e recalcula os prazos pela política aprovada (ver domain/sla.ts). O motivo é opcional. */
 export async function changeTicketPriority(
   db: Db,
   actorId: number,
-  input: { ticketId: number; priorityId: number } & Expected,
+  input: { ticketId: number; priorityId: number; reason?: string } & Expected,
   opts: Options = {},
 ): Promise<Ticket> {
   const now = opts.now ?? new Date();
+  const reason = parse(optionalReasonSchema, input.reason) || null;
   return db.$transaction(async (tx) => {
     const actor = await loadStaffActor(tx, actorId);
     const ticket = await lockTicket(tx, input.ticketId, input.expectedUpdatedAt);
@@ -323,6 +327,7 @@ export async function changeTicketPriority(
         toDueAt: next.dueAt,
         fromResponseDueAt: ticket.responseDueAt,
         toResponseDueAt: responseDueAt,
+        detail: reason,
         createdAt: now,
       },
     });

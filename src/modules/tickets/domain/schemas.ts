@@ -28,6 +28,8 @@ export type CreateTicketInput = z.input<typeof createTicketSchema>;
 export const detailSchema = text("o texto", 1, LIMITS.detailMax);
 export const notesSchema = z.string().trim().max(LIMITS.detailMax).optional();
 export const commentSchema = text("o comentário", 1, LIMITS.commentMax);
+/** Motivo opcional (transferência de responsável, mudança de prioridade). Vazio = não informado. */
+export const optionalReasonSchema = z.string().trim().max(LIMITS.detailMax, `O motivo pode ter no máximo ${LIMITS.detailMax} caracteres.`).optional();
 
 export const editTicketSchema = z.object({
   title: text("o título", LIMITS.titleMin, LIMITS.titleMax).optional(),
