@@ -1,5 +1,6 @@
 // Moldura comum das seções do Dashboard (título, subtítulo, ações e conteúdo).
-import { Clock } from "lucide-react";
+import { ArrowRight, Clock } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
@@ -11,6 +12,16 @@ type Props = {
   className?: string;
   children: ReactNode;
 };
+
+/** Link discreto no cabeçalho de uma seção (ex.: "Análise histórica"). */
+export function SectionLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-gold hover:underline">
+      {children}
+      <ArrowRight className="size-3" aria-hidden />
+    </Link>
+  );
+}
 
 export function SectionCard({ id, title, subtitle, actions, className, children }: Props) {
   return (

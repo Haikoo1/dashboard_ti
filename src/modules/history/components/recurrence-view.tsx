@@ -1,6 +1,5 @@
 // Aba "Recorrentes" do Histórico: problemas que se repetem no departamento.
 import { AlertTriangle, Building2, CalendarRange, Info, Layers, Repeat, Tags, type LucideIcon } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { db } from "@/lib/db";
 import { DatabaseOffline } from "@/modules/dashboard/components/database-offline";
@@ -19,7 +18,7 @@ type SearchParams = Record<string, string | string[] | undefined>;
 /** Grupos exibidos (os de mais ocorrências); os demais são informados. */
 const MAX_GROUPS = 30;
 /** PRs listados dentro de cada grupo. */
-const MAX_TICKETS_PER_GROUP = 50;
+const MAX_TICKETS_PER_GROUP = 10;
 
 export async function RecurrenceView({ searchParams }: { searchParams: SearchParams }) {
   if (!(await isDatabaseReachable(db))) return <DatabaseOffline />;
@@ -256,15 +255,21 @@ function GroupCard({ group: g, rank, origin }: { group: RecurrenceGroup; rank: n
         <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto pr-1 text-xs">
           {g.tickets.slice(0, MAX_TICKETS_PER_GROUP).map((t) => (
             <li key={t.id} className="flex items-baseline justify-between gap-2">
-              <Link href={historyTicketHref(t.number, origin)} className="min-w-0 truncate hover:text-gold">
+              {/* <a> simples: com dezenas de grupos, centenas de <Link> deixavam a página lenta. */}
+              <a href={historyTicketHref(t.number, origin)} className="min-w-0 truncate hover:text-gold">
                 <span className="font-mono text-gold">{t.number}</span> <span className="text-muted">{t.title}</span>
-              </Link>
+              </a>
               <span className="shrink-0 text-[11px] text-faint">
                 {formatDate(t.openedAt)} · {t.sectorName}
               </span>
             </li>
           ))}
         </ul>
+        {g.count > MAX_TICKETS_PER_GROUP && (
+          <p className="mt-1.5 text-[11px] text-faint">
+            e mais {formatNumber(g.count - MAX_TICKETS_PER_GROUP)} PRs. A lista completa está na exportação (Excel).
+          </p>
+        )}
       </details>
     </li>
   );

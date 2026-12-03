@@ -6,7 +6,8 @@ import { elapsedTime } from "../domain/duration";
 import { formatDuration, formatNumber, formatPercent } from "../domain/format";
 import type { DashboardRange } from "../domain/period";
 import { getResolutionTimes } from "../queries/performance";
-import { ElapsedTimeBadge, SectionCard, SectionEmpty, SectionSkeleton } from "./section-card";
+import { historyStatsHref } from "../domain/links";
+import { ElapsedTimeBadge, SectionCard, SectionLink, SectionEmpty, SectionSkeleton } from "./section-card";
 
 export async function CategoriesSection({ range }: { range: DashboardRange }) {
   const { byCategory } = await getResolutionTimes(db, range, elapsedTime);
@@ -18,7 +19,12 @@ export async function CategoriesSection({ range }: { range: DashboardRange }) {
       id="categorias-titulo"
       title="Tempo de resolução por categoria"
       subtitle="Média dos PRs concluídos no período"
-      actions={<ElapsedTimeBadge />}
+      actions={
+        <div className="flex items-center gap-1.5">
+          <SectionLink href={historyStatsHref(range)}>Análise histórica</SectionLink>
+          <ElapsedTimeBadge />
+        </div>
+      }
       className="h-full"
     >
       {categories.length === 0 ? (

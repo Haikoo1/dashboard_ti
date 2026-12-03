@@ -20,7 +20,7 @@ import { cn } from "@/lib/cn";
 import type { Activity, ActivityKind } from "../domain/activity";
 import { formatDateTime, formatRelative } from "../domain/format";
 import { getRecentActivity } from "../queries/activity";
-import { SectionCard, SectionEmpty, SectionSkeleton } from "./section-card";
+import { SectionCard, SectionEmpty, SectionLink, SectionSkeleton } from "./section-card";
 
 const LIMIT = 10;
 
@@ -45,6 +45,7 @@ export async function ActivitySection({ now }: { now: Date }) {
       id="atividades-titulo"
       title="Atividades recentes"
       subtitle="Últimas ações em todos os PRs"
+      actions={<SectionLink href="/historico">Ver no Histórico</SectionLink>}
       className="h-full"
     >
       {activities.length === 0 ? (
@@ -84,9 +85,14 @@ function ActivityItem({ activity: a, now, last }: { activity: Activity; now: Dat
             {a.excerpt}
           </p>
         )}
-        <time dateTime={a.createdAt.toISOString()} title={formatDateTime(a.createdAt)} className="mt-0.5 block text-[11px] text-faint">
-          {formatRelative(a.createdAt, now)}
-        </time>
+        <p className="mt-0.5 flex items-center gap-2 text-[11px] text-faint">
+          <time dateTime={a.createdAt.toISOString()} title={formatDateTime(a.createdAt)}>
+            {formatRelative(a.createdAt, now)}
+          </time>
+          <Link href={`/historico/${a.ticketNumber}`} className="text-faint underline-offset-2 hover:text-gold hover:underline">
+            histórico
+          </Link>
+        </p>
       </div>
     </li>
   );

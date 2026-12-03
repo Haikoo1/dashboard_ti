@@ -8,7 +8,8 @@ import { describeComparison, formatDuration, formatNumber, formatPercent, type C
 import type { DashboardRange } from "../domain/period";
 import { getPerformance } from "../queries/performance";
 import { ComparisonLine } from "./indicator-card";
-import { ElapsedTimeBadge, SectionCard, SectionSkeleton } from "./section-card";
+import { historyStatsHref } from "../domain/links";
+import { ElapsedTimeBadge, SectionCard, SectionLink, SectionSkeleton } from "./section-card";
 
 const NO_BASE: ComparisonView = { direction: "none", tone: "neutral", change: "", detail: "Sem base de comparação" };
 
@@ -27,7 +28,12 @@ export async function PerformanceSection({ range }: { range: DashboardRange }) {
       id="desempenho-titulo"
       title="Desempenho"
       subtitle="Atendimento e resolução dos PRs no período"
-      actions={<ElapsedTimeBadge />}
+      actions={
+        <div className="flex items-center gap-1.5">
+          <SectionLink href={historyStatsHref(range)}>Análise histórica</SectionLink>
+          <ElapsedTimeBadge />
+        </div>
+      }
     >
       <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4">
         <Tile

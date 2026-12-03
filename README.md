@@ -1,7 +1,7 @@
 # Sistema de Gestão de TI
 
 Sistema de gerenciamento do departamento de TI, para uso local (sem login).
-Módulos concluídos: **Dashboard** (Etapa 01) e **Gerenciamento de PRs** (Etapa 02).
+Módulos concluídos: **Dashboard** (Etapa 01), **Gerenciamento de PRs** (Etapa 02) e **Histórico de PRs** (Etapa 03).
 Os demais itens do menu aparecem como "Em breve".
 
 ## Tecnologias
@@ -11,6 +11,7 @@ Os demais itens do menu aparecem como "Em breve".
 | Aplicação (interface + servidor) | Next.js 16 · React 19 · TypeScript |
 | Estilo | Tailwind CSS 4 |
 | Gráficos | Recharts 3 |
+| Exportação | exceljs 4.4 (Excel) · @react-pdf/renderer 4.9 (PDF) |
 | Banco de dados | PostgreSQL 18 (instância própria do projeto) |
 | Acesso ao banco | Prisma 7 |
 
@@ -124,15 +125,37 @@ título, descrição e categoria. Solicitantes comentam nos próprios PRs.
 - **Alteração simultânea:** se outra pessoa alterar o PR enquanto você preenche um formulário, a gravação
   é recusada e a página mostra a versão atual.
 
-### Histórico
+### Registro das ações
 
 Toda ação gera um evento em `pr_eventos`, gravado na mesma transação da alteração (ou tudo é gravado,
 ou nada é). É com esse histórico que o Dashboard reconstrói a situação de cada PR em qualquer data.
 `npm run db:check` confere que o histórico reconstruído é igual ao que está gravado.
 
+## Histórico de PRs
+
+Central de consulta do passado operacional, **somente leitura** e restrita à **equipe de TI** (técnicos e
+administradores). Tudo vem dos eventos registrados em `pr_eventos`; nada é deduzido do estado atual
+nem recalculado (prazos são os gravados em cada alteração).
+
+| Aba | O que faz |
+|---|---|
+| Consulta (`/historico`) | Qualquer PR, com filtros rápidos (encerrados, concluídos, cancelados, reabertos, várias atribuições), pesquisa sem acentos por número, título ou solicitante, filtros, períodos de abertura e encerramento, ordenação e paginação |
+| Detalhe (`/historico/PR-2026-0001`) | Resumo com tempos e resultado, linha do tempo completa, histórico de responsáveis (com motivos e tempo com cada um), prioridades e prazos, comentários e soluções |
+| Soluções (`/historico/solucoes`) | Pesquisa de soluções aplicadas anteriormente (inclusive as que não resolveram, nos PRs reabertos). Servem de referência: nada é aplicado automaticamente |
+| Recorrentes (`/historico/recorrentes`) | Problemas que se repetem: PRs com títulos semelhantes (60% das palavras em comum, sem acentos e palavras vazias); mesma categoria ou setor não bastam |
+| Estatísticas (`/historico/estatisticas`) | Indicadores e gráficos do período e comparação mês, trimestre ou ano (mesmo tempo decorrido) ou dois períodos livres |
+
+- **Exportação:** cada aba e cada PR exportam em **Excel** (planilhas com filtros, datas e números de verdade)
+  e **PDF** (para impressão). Limites: 10.000 linhas no Excel e 500 por tabela no PDF, com aviso.
+- **Comentários internos** aparecem só para a equipe de TI, inclusive nos arquivos exportados.
+- **Mesmas regras do Dashboard** para "concluído no período", tempo de resolução e "no prazo".
+- Trocas de responsável e mudanças de prioridade aceitam um **motivo** (opcional), mostrado no histórico.
+
 ## Dashboard
 
-Os cards, alertas, atividades e técnicos levam à listagem de PRs já filtrada (ou ao PR).
+Os cards, alertas, atividades e técnicos levam à listagem de PRs já filtrada (ou ao PR). As atividades
+também levam ao histórico do PR, e Desempenho e Tempo por categoria têm o atalho "Análise histórica"
+(mesmo período, na aba Estatísticas do Histórico).
 Para períodos que terminam no passado, os cards de situação não abrem a listagem, porque ela mostra
 a situação de hoje.
 
