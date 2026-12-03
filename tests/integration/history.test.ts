@@ -5,6 +5,11 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { HISTORY_DEFAULT_DIRECTION, parseHistoryFilters, type HistoryFilters } from "@/modules/history/domain/filters";
 import { getTicketHistory } from "@/modules/history/queries/detail";
 import { listHistory } from "@/modules/history/queries/list";
+import { getHistoryStats } from "@/modules/history/queries/stats";
+import { parseStatsFilters, resolveStatsPeriod } from "@/modules/history/domain/stats-period";
+import { comparePeriods } from "@/modules/history/domain/stats-compare";
+import { getIndicatorCards } from "@/modules/dashboard/queries/indicators";
+import { resolvePeriod } from "@/modules/dashboard/domain/period";
 import { getRecurrenceReport } from "@/modules/history/queries/recurrence";
 import { parseRecurrenceFilters } from "@/modules/history/domain/recurrence-filters";
 import { searchSolutions } from "@/modules/history/queries/solutions";
@@ -293,5 +298,39 @@ describe("problemas recorrentes", () => {
     const onlyFin = await getRecurrenceReport(db, { ...filters, sectorId: ids.fin }, day(28));
     expect(onlyFin.groups.map((g) => [g.label, g.count])).toEqual([["Impressora não imprime", 2]]);
     expect((await getRecurrenceReport(db, { ...filters, min: 3 }, day(28))).groups).toHaveLength(1);
+  });
+});
+
+describe("estatísticas históricas", () => {
+  it("indicadores do período batem com o Dashboard e com o histórico registrado", async () => {
+    const now = at(500);
+    const { window, error } = resolveStatsPeriod(parseStatsFilters({ periodo: "personalizado", de: "2026-03-10", ate: "2026-03-13" }).filters, now);
+    expect(error).toBeNull();
+    const s = await getHistoryStats(db, window);
+    // 6 abertos (impressora, computador, senha, teclado, aberto, acao); 3 concluídos (a impressora, reaberta, conta uma vez).
+    expect(s).toMatchObject({ registered: 6, concluded: 3, cancelled: 1, reopened: 1, avgResolutionMinutes: 12 * 60, onTime: 2, late: 1 });
+    expect(s.onTimePercent).toBeCloseTo(200 / 3);
+    expect(s.avgAssigneeChanges).toBeCloseTo(2 / 6); // transferência do computador e remoção no teclado
+    expect(s.monthly).toEqual([
+      expect.objectContaining({ month: "2026-03", registered: 6, concluded: 3, cancelled: 1, reopened: 1 }),
+    ]);
+    expect(s.topTechnicians.map((t) => [t.name, t.concluded])).toEqual([
+      ["Tecnico Um", 2],
+      ["Tecnico Dois", 1],
+    ]);
+    expect(s.byPriority.map((p) => [p.name, p.registered])).toEqual([
+      ["Alta", 4], // "aberto" teve a prioridade elevada para Alta no teste do detalhe
+      ["Baixa", 2],
+    ]);
+    // Mesmas regras do Dashboard: registrados e concluídos iguais aos cards.
+    const cards = await getIndicatorCards(db, resolvePeriod({ periodo: "personalizado", de: "2026-03-10", ate: "2026-03-13" }, now));
+    expect([cards.registered.current, cards.concluded.current]).toEqual([s.registered, s.concluded]);
+  });
+
+  it("comparação com período sem dados não mostra variação", async () => {
+    const empty = await getHistoryStats(db, { start: new Date("2020-01-01T03:00:00Z"), end: new Date("2020-02-01T03:00:00Z") });
+    expect(empty).toMatchObject({ registered: 0, concluded: 0, avgResolutionMinutes: null, onTimePercent: null, avgAssigneeChanges: null });
+    const current = await getHistoryStats(db, { start: new Date("2026-03-10T03:00:00Z"), end: new Date("2026-03-14T03:00:00Z") });
+    expect(comparePeriods(current, empty)).toMatchObject({ sufficient: false, avgResolution: null, onTimePoints: null });
   });
 });

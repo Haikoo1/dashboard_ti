@@ -68,7 +68,9 @@ export async function HistoryDetailView({ number: rawNumber, tab, origin }: Prop
     ? "Voltar para as soluções"
     : back.startsWith("/historico/recorrentes")
       ? "Voltar para os problemas recorrentes"
-      : "Voltar para a consulta";
+      : back.startsWith("/historico/estatisticas")
+        ? "Voltar para as estatísticas"
+        : "Voltar para a consulta";
   if (!history) return <NotFound number={number ?? rawNumber} back={back} />;
 
   const { detail } = history;
