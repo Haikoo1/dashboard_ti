@@ -62,6 +62,14 @@ export function addZonedDays(midnight: Date, days: number, timeZone = APP_TIME_Z
   );
 }
 
+/**
+ * "Horário de parede" local: um Date cujos campos UTC são a data e a hora locais.
+ * Usado em arquivos sem fuso (ex.: Excel), para mostrarem o horário de Brasília.
+ */
+export function zonedWallClock(instant: Date, timeZone = APP_TIME_ZONE): Date {
+  return new Date(instant.getTime() + zoneOffsetMs(instant, timeZone));
+}
+
 /** Converte "AAAA-MM-DD" em partes de data, validando se o dia existe. */
 export function parseIsoDate(value: string): DateParts | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);

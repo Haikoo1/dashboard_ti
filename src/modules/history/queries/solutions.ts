@@ -41,7 +41,9 @@ export type SolutionSearchResult = {
 
 const norm = (column: Prisma.Sql) => sql`translate(lower(${column}), ${SQL_ACCENTS.from}, ${SQL_ACCENTS.to})`;
 
-export async function searchSolutions(db: Db, filters: SolutionFilters): Promise<SolutionSearchResult> {
+/** @param opts.pageSize tamanho da página (padrão: o da tela; a exportação usa um maior). */
+export async function searchSolutions(db: Db, filters: SolutionFilters, opts: { pageSize?: number } = {}): Promise<SolutionSearchResult> {
+  const pageSize = opts.pageSize ?? SOLUTIONS_PAGE_SIZE;
   const terms = filters.q ? searchTerms(filters.q) : [];
 
   const fields = {
@@ -85,7 +87,7 @@ export async function searchSolutions(db: Db, filters: SolutionFilters): Promise
   // Total e página numa só consulta (janela COUNT(*) OVER ()).
   const pageOf = async (page: number) =>
     db.$queryRaw<{ id: number; score: number; total: number }[]>(
-      sql`${query} LIMIT ${SOLUTIONS_PAGE_SIZE} OFFSET ${(page - 1) * SOLUTIONS_PAGE_SIZE}`,
+      sql`${query} LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
     );
   let rows = await pageOf(filters.page);
   let total = rows[0]?.total ?? 0;
@@ -93,9 +95,9 @@ export async function searchSolutions(db: Db, filters: SolutionFilters): Promise
     // Página além do fim: volta para a última que existe.
     const all = await db.$queryRaw<{ total: number }[]>(sql`SELECT COUNT(*)::int AS total FROM (${query}) q`);
     total = all[0]?.total ?? 0;
-    rows = total > 0 ? await pageOf(Math.ceil(total / SOLUTIONS_PAGE_SIZE)) : [];
+    rows = total > 0 ? await pageOf(Math.ceil(total / pageSize)) : [];
   }
-  const pageCount = Math.max(1, Math.ceil(total / SOLUTIONS_PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(filters.page, pageCount);
 
   const ids = rows.map((r) => r.id);
@@ -147,5 +149,5 @@ export async function searchSolutions(db: Db, filters: SolutionFilters): Promise
     ];
   });
 
-  return { items, total, page, pageCount, pageSize: SOLUTIONS_PAGE_SIZE, terms };
+  return { items, total, page, pageCount, pageSize: pageSize, terms };
 }

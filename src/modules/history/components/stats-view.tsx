@@ -28,11 +28,19 @@ import type { Comparison } from "@/modules/dashboard/domain/comparison";
 import { describeComparison, formatDuration, formatNumber, formatPercent, type TrendMeaning } from "@/modules/dashboard/domain/format";
 import { isDatabaseReachable } from "@/modules/dashboard/queries/shared";
 import { comparePeriods, type ComparisonResult } from "../domain/stats-compare";
-import { COMPARISON_LABEL, parseStatsFilters, resolveComparison, resolveStatsPeriod, type LabeledWindow } from "../domain/stats-period";
+import {
+  COMPARISON_LABEL,
+  parseStatsFilters,
+  resolveComparison,
+  resolveStatsPeriod,
+  statsFiltersToQuery,
+  type LabeledWindow,
+} from "../domain/stats-period";
 import { getHistoryStats, type HistoryStats } from "../queries/stats";
 import { HistoryAccessDenied, getHistoryAccess } from "./history-access";
 import { HorizontalBarChart, MonthlyLegend, MonthlyVolumeChart, SlaTrendChart } from "./stats-charts";
 import { STATS_COLOR } from "./stats-colors";
+import { ExportButtons } from "./export-buttons";
 import { ComparisonBar, StatsPeriodBar } from "./stats-filters-bar";
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -68,6 +76,7 @@ export async function StatsView({ searchParams }: { searchParams: SearchParams }
 
       <div className="group space-y-4">
         <StatsPeriodBar filters={filters} />
+        <ExportButtons kind="estatisticas" query={statsFiltersToQuery(filters)} label="Exportar indicadores e comparação" className="justify-end" />
         <div className="space-y-4 transition-opacity group-has-data-pending:opacity-50">
           <p className="text-xs text-faint">
             Período analisado: <span className="text-text">{period.window.label}</span>

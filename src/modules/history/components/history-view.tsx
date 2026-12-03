@@ -9,6 +9,7 @@ import { getFilterOptions } from "@/modules/tickets/queries/list";
 import { hasHistoryFilters, historyFiltersToQuery, parseHistoryFilters } from "../domain/filters";
 import { listHistory, type HistorySummary } from "../queries/list";
 import { HistoryAccessDenied, getHistoryAccess } from "./history-access";
+import { ExportButtons } from "./export-buttons";
 import { HistoryFiltersBar } from "./history-filters-bar";
 import { HistoryTable } from "./history-table";
 
@@ -26,6 +27,7 @@ export async function HistoryView({ searchParams }: { searchParams: SearchParams
   return (
     <>
       <SummaryCards summary={result.summary} filtered={filtered} />
+      <ExportButtons kind="listagem" query={historyFiltersToQuery(filters)} label="Exportar resultado" className="justify-end" />
 
       {ignored.length > 0 && (
         <p role="status" className="rounded-lg border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">

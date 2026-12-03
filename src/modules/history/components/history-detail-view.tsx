@@ -42,6 +42,7 @@ import { parseTicketNumber } from "@/modules/tickets/queries/detail";
 import type { HistoryTabKey } from "../domain/navigation";
 import { ASSIGNMENT_KIND_LABEL, type OutcomeEntry } from "../domain/trajectory";
 import { getTicketHistory, type TicketHistory } from "../queries/detail";
+import { ExportButtons } from "./export-buttons";
 import { HistoryAccessDenied, getHistoryAccess } from "./history-access";
 
 const HISTORY_TABS: { key: HistoryTabKey; label: string; icon: LucideIcon }[] = [
@@ -101,6 +102,8 @@ export async function HistoryDetailView({ number: rawNumber, tab, origin }: Prop
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <h3 className="text-lg font-semibold tracking-tight text-balance break-words">{detail.title}</h3>
+          <div className="flex flex-wrap items-center gap-2">
+          <ExportButtons kind="pr" query={`numero=${detail.number}`} label="Histórico completo" />
           <Link
             href={`/prs/${detail.number}`}
             className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-lg border border-border-strong px-3 py-1.5 text-xs font-medium text-muted hover:border-gold-line hover:text-text"
@@ -108,6 +111,7 @@ export async function HistoryDetailView({ number: rawNumber, tab, origin }: Prop
             <ExternalLink className="size-3.5" aria-hidden />
             Abrir PR
           </Link>
+          </div>
         </div>
       </header>
 

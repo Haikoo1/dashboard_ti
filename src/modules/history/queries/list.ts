@@ -77,7 +77,9 @@ const FROM = sql`
 /** Minutos da abertura à conclusão, só para PRs concluídos. */
 const RESOLUTION = sql`CASE WHEN p.status = 'CONCLUIDO' THEN EXTRACT(EPOCH FROM (p.encerrado_em - p.aberto_em)) / 60 END`;
 
-export async function listHistory(db: Db, filters: HistoryFilters): Promise<HistoryListResult> {
+/** @param opts.pageSize tamanho da página (padrão: o da tela; a exportação usa um maior). */
+export async function listHistory(db: Db, filters: HistoryFilters, opts: { pageSize?: number } = {}): Promise<HistoryListResult> {
+  const pageSize = opts.pageSize ?? HISTORY_PAGE_SIZE;
   const where = buildWhere(filters);
   const [summaryRow] = await db.$queryRaw<
     { total: number; concluded: number; cancelled: number; reopened: number; avg: number | null }[]
@@ -92,7 +94,7 @@ export async function listHistory(db: Db, filters: HistoryFilters): Promise<Hist
     ${where}`);
 
   const total = summaryRow.total;
-  const pageCount = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(filters.page, pageCount);
 
   const rows = await db.$queryRaw<
@@ -127,7 +129,7 @@ export async function listHistory(db: Db, filters: HistoryFilters): Promise<Hist
     ${FROM}
     ${where}
     ${orderBy(filters)}
-    LIMIT ${HISTORY_PAGE_SIZE} OFFSET ${(page - 1) * HISTORY_PAGE_SIZE}`);
+    LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`);
 
   return {
     items: rows.map((r) => ({
@@ -155,7 +157,7 @@ export async function listHistory(db: Db, filters: HistoryFilters): Promise<Hist
     },
     page,
     pageCount,
-    pageSize: HISTORY_PAGE_SIZE,
+    pageSize,
   };
 }
 

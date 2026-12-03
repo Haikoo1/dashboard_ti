@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { HISTORY_DEFAULT_DIRECTION, parseHistoryFilters, type HistoryFilters } from "@/modules/history/domain/filters";
 import { getTicketHistory } from "@/modules/history/queries/detail";
+import ExcelJS from "exceljs";
+import { buildReport, renderReport } from "@/modules/history/export";
 import { listHistory } from "@/modules/history/queries/list";
 import { getHistoryStats } from "@/modules/history/queries/stats";
 import { parseStatsFilters, resolveStatsPeriod } from "@/modules/history/domain/stats-period";
@@ -332,5 +334,74 @@ describe("estatísticas históricas", () => {
     expect(empty).toMatchObject({ registered: 0, concluded: 0, avgResolutionMinutes: null, onTimePercent: null, avgAssigneeChanges: null });
     const current = await getHistoryStats(db, { start: new Date("2026-03-10T03:00:00Z"), end: new Date("2026-03-14T03:00:00Z") });
     expect(comparePeriods(current, empty)).toMatchObject({ sufficient: false, avgResolution: null, onTimePoints: null });
+  });
+});
+
+describe("exportação de relatórios", () => {
+  const viewer = { name: "Tecnico Um", role: "TECNICO" as const };
+  const now = () => at(500);
+
+  async function sheets(body: Buffer) {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(body as unknown as ArrayBuffer);
+    return wb;
+  }
+
+  it("listagem: mesmas linhas da consulta, datas como datas (Brasília) e números como números", async () => {
+    const params = { status: "encerrados" };
+    const report = (await buildReport(db, "listagem", params, viewer, now()))!;
+    const consulta = await listHistory(db, { ...parseHistoryFilters(params).filters, page: 1 }, { pageSize: 10_000 });
+    const table = report.sections.find((s) => s.kind === "table")!;
+    expect(table.kind === "table" && table.rows.map((r) => r.number)).toEqual(consulta.items.map((i) => i.number));
+    expect(report.filters).toContainEqual({ label: "Status", value: "Encerrados (concluídos e cancelados)" });
+
+    const xlsx = await renderReport(report, "xlsx");
+    expect(xlsx.fileName).toMatch(/^historico-prs-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    const wb = await sheets(xlsx.body);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(["Identificação", "PRs"]);
+    const ws = wb.getWorksheet("PRs")!;
+    expect(ws.getRow(1).getCell(1).value).toBe("Número");
+    const row = ws.getRow(2);
+    const opened = row.getCell(9).value as Date; // Abertura
+    expect(opened).toBeInstanceOf(Date);
+    const first = consulta.items[0];
+    // Horário de parede de Brasília (UTC-3).
+    expect(opened.getTime()).toBe(first.openedAt.getTime() - 3 * 60 * 60_000);
+    expect(typeof row.getCell(13).value).toBe("number"); // Atribuições
+    expect(ws.autoFilter).toBeTruthy();
+
+    const pdf = await renderReport(report, "pdf");
+    expect(pdf.body.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(pdf.contentType).toBe("application/pdf");
+  });
+
+  it("histórico individual: linha do tempo, responsáveis, prioridades e comentários (internos só para a equipe)", async () => {
+    const report = (await buildReport(db, "pr", { numero: t.acao.number.toLowerCase() }, viewer, now()))!;
+    const titles = report.sections.map((s) => s.title);
+    expect(titles).toEqual(["Identificação e atendimento", "Descrição", "Resultado", "Linha do tempo", "Responsáveis", "Prioridades e SLA", "Comentários"]);
+    const comments = report.sections.find((s) => s.title === "Comentários");
+    expect(comments?.kind === "table" && comments.rows.map((r) => [r.body, r.visibility])).toEqual([["Nota interna", "Interno"]]);
+    const wb = await sheets((await renderReport(report, "xlsx")).body);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(["Identificação", "Linha do tempo", "Responsáveis", "Prioridades e SLA", "Comentários"]);
+    expect(await buildReport(db, "pr", { numero: "PR-2026-9999" }, viewer, now())).toBeNull();
+    expect(await buildReport(db, "pr", {}, viewer, now())).toBeNull();
+  });
+
+  it("soluções, recorrentes e indicadores geram Excel e PDF", async () => {
+    for (const [kind, params] of [
+      ["solucoes", { busca: "spooler" }],
+      ["recorrentes", { de: "2026-04-01", ate: "2026-04-30", minimo: "2" }],
+      ["estatisticas", { periodo: "personalizado", de: "2026-03-10", ate: "2026-03-13" }],
+    ] as const) {
+      const report = (await buildReport(db, kind, params, viewer, now()))!;
+      const xlsx = await renderReport(report, "xlsx");
+      expect((await sheets(xlsx.body)).worksheets.length).toBeGreaterThan(1);
+      expect((await renderReport(report, "pdf")).body.subarray(0, 5).toString()).toBe("%PDF-");
+    }
+    const solutions = (await buildReport(db, "solucoes", { busca: "spooler" }, viewer, now()))!;
+    const table = solutions.sections.find((s) => s.kind === "table");
+    expect(table?.kind === "table" && table.rows.map((r) => [r.number, r.solution, r.previous])).toEqual([
+      [t.impressora.number, "Driver reinstalado", "Spooler reiniciado"],
+    ]);
   });
 });

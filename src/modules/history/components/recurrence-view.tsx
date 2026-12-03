@@ -11,6 +11,7 @@ import { SIMILARITY_THRESHOLD, formatMonth, type RecurrenceGroup } from "../doma
 import { RECURRENCE_PERIOD_LABEL, parseRecurrenceFilters, recurrenceFiltersToQuery } from "../domain/recurrence-filters";
 import { RECURRENCE_MAX_TICKETS, getRecurrenceReport, type RecurrenceReport, type ShareRow } from "../queries/recurrence";
 import { HistoryAccessDenied, getHistoryAccess } from "./history-access";
+import { ExportButtons } from "./export-buttons";
 import { RecurrenceFiltersBar } from "./recurrence-filters-bar";
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -54,6 +55,7 @@ export async function RecurrenceView({ searchParams }: { searchParams: SearchPar
 
       <div className="group space-y-4">
         <RecurrenceFiltersBar filters={filters} categories={categories} sectors={sectors} />
+        <ExportButtons kind="recorrentes" query={recurrenceFiltersToQuery(filters)} label="Exportar relatório" className="justify-end" />
 
         <div className="space-y-4 transition-opacity group-has-data-pending:opacity-50">
           {report.limited && (

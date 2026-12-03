@@ -11,6 +11,7 @@ import { historyTicketHref } from "../domain/navigation";
 import { SOLUTION_EXAMPLES, highlightParts, parseSolutionFilters, solutionFiltersToQuery } from "../domain/solutions";
 import { searchSolutions, type SolutionResult } from "../queries/solutions";
 import { HistoryAccessDenied, getHistoryAccess } from "./history-access";
+import { ExportButtons } from "./export-buttons";
 import { SolutionsSearchBar } from "./solutions-search-bar";
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -43,6 +44,7 @@ export async function SolutionsView({ searchParams }: { searchParams: SearchPara
 
       <div className="group space-y-4">
         <SolutionsSearchBar filters={filters} categories={categories} />
+        <ExportButtons kind="solucoes" query={solutionFiltersToQuery(filters)} label="Exportar soluções" className="justify-end" />
 
         {!filters.q && (
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
