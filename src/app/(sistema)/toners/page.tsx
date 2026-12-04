@@ -1,6 +1,12 @@
-import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { SuppliesOverview, SuppliesOverviewSkeleton } from "@/modules/supplies/components/supplies-overview";
 
-// A visão geral do módulo chega junto com os indicadores; até lá, a entrada é a lista.
-export default function TonersPage() {
-  redirect("/toners/modelos");
+export default function TonersPage({ searchParams }: PageProps<"/toners">) {
+  return (
+    <Suspense fallback={<SuppliesOverviewSkeleton />}>
+      {searchParams.then((params) => (
+        <SuppliesOverview searchParams={params} />
+      ))}
+    </Suspense>
+  );
 }

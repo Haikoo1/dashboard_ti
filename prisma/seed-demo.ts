@@ -17,6 +17,7 @@
 import "dotenv/config";
 import { createPrismaClient } from "../src/lib/db";
 import { seedDemoMaintenances, seedDemoPrinters, seedDemoTicketPrinters, seedDemoToners } from "./seed-demo-printers";
+import { seedDemoSupplyHistory } from "./seed-demo-supplies";
 import type { Prisma } from "../src/generated/prisma/client";
 import { TicketEventType, TicketStatus, UserRole } from "../src/generated/prisma/enums";
 import { deadlinesAtOpening, deadlinesOnPriorityChange } from "../src/modules/tickets/domain/sla";
@@ -563,6 +564,7 @@ async function main() {
     console.log(`→ Cadastrando ${await seedDemoToners(db)} toners fictícios...`);
     console.log(`→ Registrando ${await seedDemoMaintenances(db)} manutenções fictícias...`);
     console.log(`→ Vinculando impressoras a ${await seedDemoTicketPrinters(db)} PRs fictícios...`);
+    console.log(`→ Registrando ${await seedDemoSupplyHistory(db)} instalações fictícias de toner...`);
 
     const byStatus = await db.ticket.groupBy({ by: ["status"], _count: true });
     console.log("✔ Demonstração pronta. PRs por status:");

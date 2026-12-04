@@ -1,12 +1,13 @@
 "use client";
 
 // Abas do módulo Toners. Novas áreas entram aqui conforme forem liberadas.
-import { ArrowLeftRight, Boxes, Droplet, Wrench } from "lucide-react";
+import { ArrowLeftRight, Boxes, Droplet, LayoutDashboard, Wrench } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
 
 const TABS = [
+  { href: "/toners", label: "Visão geral", icon: LayoutDashboard },
   { href: "/toners/modelos", label: "Modelos", icon: Droplet },
   { href: "/toners/estoque", label: "Estoque", icon: Boxes },
   { href: "/toners/movimentacoes", label: "Movimentações", icon: ArrowLeftRight },
@@ -25,7 +26,7 @@ function TabsList({ pathname }: { pathname: string | null }) {
   return (
     <nav aria-label="Áreas de Toners" className="no-scrollbar flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
       {TABS.map(({ href, label, icon: Icon }) => {
-        const active = pathname?.startsWith(href) ?? false;
+        const active = href === "/toners" ? pathname === href : (pathname?.startsWith(href) ?? false);
         return (
           <Link
             key={href}

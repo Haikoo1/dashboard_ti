@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Notice } from "@/modules/people/components/panel-parts";
 import { tonerColorLabel } from "../domain/labels";
+import { SituationBadge } from "@/modules/supplies/components/situation-badge";
+import { stockSituation, unitLabel } from "@/modules/supplies/domain/stock";
 import type { PrinterSupplies as Supplies, getTonerChoices } from "../queries/catalog";
 import { editTrigger, newTrigger } from "./catalog-parts";
 import { CompatibilityDialog, modelName, tonerName } from "@/modules/supplies/components/compatibility-dialog";
@@ -58,6 +60,12 @@ export function PrinterSupplies({ model, supplies, choices, canEdit }: Props) {
                     </Link>
                     {!s.tonerModel.active && <span className="ml-2 text-warning">toner inativo</span>}
                   </p>
+                  {s.tonerModel.stock && (
+                    <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted">
+                      Saldo: <strong className="text-text">{s.tonerModel.stock.quantity} {unitLabel(s.tonerModel.stock.unit, s.tonerModel.stock.quantity)}</strong>
+                      <SituationBadge situation={stockSituation({ active: s.tonerModel.active, ...s.tonerModel.stock })} />
+                    </p>
+                  )}
                   <p className="mt-1 text-[11px] break-words text-muted">
                     {[
                       tonerColorLabel(s.tonerModel.color),

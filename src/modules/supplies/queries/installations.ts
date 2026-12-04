@@ -87,3 +87,12 @@ export async function getInstallationChoices(db: PrismaClient) {
   return { printers, compatibilities, technicians };
 }
 export type InstallationChoices = Awaited<ReturnType<typeof getInstallationChoices>>;
+
+/** Instalações de um modelo: as mais recentes e quantas existem. */
+export async function getSupplyInstallations(db: PrismaClient, supplyId: number, take = 10) {
+  const [items, total] = await Promise.all([
+    db.supplyInstallation.findMany({ where: { supplyId }, orderBy: newestFirst, take, include }),
+    db.supplyInstallation.count({ where: { supplyId } }),
+  ]);
+  return { items, total };
+}

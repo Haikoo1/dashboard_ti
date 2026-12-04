@@ -16,7 +16,9 @@ import { SUPPLY_EVENT_LABEL, SUPPLY_ORIGIN_LABEL, SUPPLY_TYPE_LABEL } from "../d
 import { canRegisterSupplies } from "../domain/rules";
 import { parseMovementFilters } from "../domain/movement-filters";
 import { getPrinterModelChoices, getSupplyDetail } from "../queries/catalog";
+import { getSupplyInstallations } from "../queries/installations";
 import { listMovements } from "../queries/movements";
+import { InstallationTable } from "./installation-table";
 import { MovementTable } from "./movement-table";
 import { StockPanel } from "./stock-panel";
 import { SuppliesAccessDenied, getSuppliesAccess } from "./supplies-access";
@@ -33,6 +35,7 @@ export async function SupplyDetailView({ id, saved }: { id: string; saved: boole
   const canEdit = canRegisterSupplies(access.viewer.role);
   const choices = canEdit ? await getPrinterModelChoices(db) : [];
   const movements = await listMovements(db, parseMovementFilters({ suprimento: String(supply.id) }), 10);
+  const installations = await getSupplyInstallations(db, supply.id);
 
   return (
     <>
@@ -95,6 +98,22 @@ export async function SupplyDetailView({ id, saved }: { id: string; saved: boole
           <p className="px-6 pb-6 text-center text-xs text-faint">Nenhuma movimentação registrada.</p>
         ) : (
           <MovementTable items={movements.items} canUndo={canEdit} showSupply={false} />
+        )}
+      </section>
+
+      <section className="overflow-hidden rounded-xl border border-border bg-surface">
+        <header className="p-4 sm:px-5">
+          <h4 className="text-sm font-semibold">Instalações</h4>
+          {installations.total > installations.items.length && (
+            <p className="mt-0.5 text-[11px] text-faint">
+              As {installations.items.length} mais recentes de {installations.total}.
+            </p>
+          )}
+        </header>
+        {installations.total === 0 ? (
+          <p className="px-6 pb-6 text-center text-xs text-faint">Nenhuma instalação registrada.</p>
+        ) : (
+          <InstallationTable items={installations.items} canVoid={canEdit} />
         )}
       </section>
 

@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { db, getDataMode } from "@/lib/db";
 import { PrintersDashboardCard } from "@/modules/printers/components/printers-dashboard-card";
+import { SuppliesDashboardCard } from "@/modules/supplies/components/supplies-dashboard-card";
 import { formatWindow, toIsoDate, windowDays } from "../domain/format";
 import { DEFAULT_PERIOD, resolveGranularity, resolvePeriodFromParams, type DashboardRange } from "../domain/period";
 import { hasAnyTicket, isDatabaseReachable } from "../queries/shared";
@@ -44,6 +45,7 @@ export async function DashboardView({ searchParams }: { searchParams: SearchPara
         <DashboardEmpty demoAvailable={getDataMode() === "real"} />
         <Suspense fallback={null}>
           <PrintersDashboardCard now={now} />
+          <SuppliesDashboardCard now={now} />
         </Suspense>
       </>
     );
@@ -81,6 +83,7 @@ export async function DashboardView({ searchParams }: { searchParams: SearchPara
 
       <Suspense fallback={null}>
         <PrintersDashboardCard now={now} />
+        <SuppliesDashboardCard now={now} />
       </Suspense>
 
       {/* Celular: 1 coluna · tablet: 2 · telas largas: 3 */}

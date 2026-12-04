@@ -11,7 +11,7 @@ com banco de dados próprio, e não depende de nenhum serviço na internet para 
 | PRs (Pedidos de Requisição) | Abrir, atender e encerrar chamados, com prazos e linha do tempo |
 | Histórico | Consultar o que já foi atendido, achar soluções antigas, enxergar problemas repetidos e exportar relatórios |
 | Impressoras | Manter o cadastro dos equipamentos, manutenções e chamados de cada um |
-| Toners | Controlar modelos, estoque, movimentações e trocas nas impressoras (em desenvolvimento) |
+| Toners | Controlar modelos, estoque, movimentações e trocas nas impressoras |
 
 Os itens do menu marcados como "Em breve" ainda não existem.
 
@@ -115,7 +115,8 @@ canto superior direito.
 
 ## Quer só conhecer? Use a demonstração
 
-A demonstração enche um banco separado com dados fictícios: usuários, milhares de chamados e impressoras.
+A demonstração enche um banco separado com dados fictícios: usuários, milhares de chamados, impressoras e
+quase um ano de movimentação de toners.
 
 ```powershell
 npm run db:demo
@@ -285,22 +286,61 @@ no PDF, com aviso). Comentários internos só aparecem para a equipe de TI, incl
 
 ### Toners
 
+Vale para toners e outros suprimentos (cartuchos de tinta, cilindros, unidades de imagem, kits).
+
 | Tela | O que você faz nela |
 |---|---|
-| Modelos (`/toners/modelos`) | Cadastrar toners e outros suprimentos e dizer em quais impressoras servem |
-| Estoque (`/toners/estoque`) | Ver saldo, mínimo, local e situação |
-| Movimentações (`/toners/movimentacoes`) | Registrar entradas, saídas, ajustes, devoluções e descartes |
+| Visão geral (`/toners`) | Ver alertas, saldos e para onde foi o consumo |
+| Modelos (`/toners/modelos`) | Cadastrar suprimentos, dizer em quais impressoras servem e ver o histórico de cada um |
+| Estoque (`/toners/estoque`) | Ver saldo, mínimo, local e situação, e informar o saldo inicial |
+| Movimentações (`/toners/movimentacoes`) | Registrar entradas, saídas, ajustes, devoluções e descartes, com filtros e pesquisa |
 | Instalações (`/toners/instalacoes`) | Registrar instalação ou troca em uma impressora |
 
-- O saldo muda apenas por movimentação e nunca fica negativo. Para corrigir um erro, o administrador
-  estorna a movimentação ou anula a instalação. O histórico permanece.
-- Ajuste, devolução, descarte, transferência, estorno e saídas do tipo "outras" pedem justificativa.
-- A data da instalação pode voltar até 30 dias e nunca fica no futuro.
-- Modelo inativo não recebe compra nem reposição, mas pode ser usado até zerar.
-- Você pode ligar a instalação a um chamado em atendimento. Se o chamado tem impressora, precisa ser a
-  mesma. O chamado e o histórico mostram os suprimentos usados.
+**Para começar:** cadastre o suprimento, marque os modelos de impressora compatíveis, defina o estoque
+mínimo e informe o saldo inicial. A partir daí o saldo muda com cada movimentação.
 
-Alertas, indicadores e gráficos de toners ainda não existem.
+**Quem faz o quê:** o administrador cadastra, define compatibilidade e mínimo, informa o saldo inicial,
+ajusta pela contagem, estorna e anula. O técnico registra entradas, instalações, transferências,
+devoluções e descartes.
+
+#### Estoque e movimentações
+
+- Cada modelo tem um estoque, com o local escrito em texto. Mandar para outro lugar é uma transferência,
+  que sai do estoque com o destino anotado.
+- O saldo muda apenas por movimentação e nunca fica negativo. Ninguém apaga movimentações.
+- No ajuste de inventário você informa a quantidade contada, e o sistema calcula a diferença.
+- Para corrigir um erro, o administrador estorna a movimentação ou anula a instalação.
+- Ajuste, devolução, descarte, transferência, estorno e as opções "outra" pedem justificativa.
+- Modelo inativo não recebe compra nem reposição, mas pode ser usado até zerar.
+- A situação é calculada: Inativo, Sem estoque, Estoque baixo (saldo igual ou menor que o mínimo) ou
+  Disponível.
+
+#### Instalações e chamados
+
+- A instalação aceita suprimento compatível com o modelo da impressora. Impressora inativa não recebe.
+- A data pode voltar até 30 dias e nunca fica no futuro.
+- Na troca, o item retirado vai para descarte ou volta ao estoque (só se estiver inteiro e aproveitável).
+- Você pode ligar a instalação a um chamado em atendimento. Se o chamado tem impressora, precisa ser a
+  mesma. O chamado e o histórico mostram os suprimentos usados, sem alterar o chamado.
+- A página da impressora mostra o saldo dos compatíveis, as trocas, o consumo dos últimos 12 meses e o
+  intervalo médio entre trocas.
+
+#### Consumo e alertas
+
+Consumo é o que foi instalado, menos o que voltou ao estoque. Instalação anulada não conta, e
+transferência, descarte, ajuste e devolução ao fornecedor aparecem separados. Sem contador de páginas, o
+sistema mostra o rendimento estimado pelo fabricante e o intervalo entre trocas.
+
+| Alerta | Quando aparece |
+|---|---|
+| Sem estoque | Modelo ativo com saldo zero |
+| Abaixo do mínimo | Modelo ativo com saldo igual ou menor que o mínimo |
+| Inativo em uso | Modelo inativo ainda compatível ou instalado |
+| Consumo elevado | Últimos 30 dias acima de 1,5 vez a média dos 90 anteriores, com 3 unidades ou mais, se já havia registro antes |
+| Movimentação frequente | 10 ou mais movimentações em 30 dias |
+
+Os alertas aparecem na tela. O sistema não envia e-mail nem outras notificações, e não faz compras nem
+cadastra fornecedores.
 
 ## Para quem vai mexer no código
 

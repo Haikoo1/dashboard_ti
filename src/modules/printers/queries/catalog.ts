@@ -36,7 +36,7 @@ export async function getPrinterSupplies(db: PrismaClient, printerModelId: numbe
   return db.tonerCompatibility.findMany({
     where: { printerModelId, active: true },
     orderBy: { tonerModel: { code: "asc" } },
-    include: { tonerModel: { include: { manufacturer: true } }, printerModel: { include: { manufacturer: true } } },
+    include: { tonerModel: { include: { manufacturer: true, stock: true } }, printerModel: { include: { manufacturer: true } } },
   });
 }
 export type PrinterSupplies = Awaited<ReturnType<typeof getPrinterSupplies>>;
