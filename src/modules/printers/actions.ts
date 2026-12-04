@@ -11,7 +11,6 @@ import { PRINTER_STATUS_LABEL, PrinterError } from "./domain/rules";
 import { createManufacturer, createPrinterModel, updateManufacturer, updatePrinterModel } from "./service/catalog-service";
 import { cancelMaintenance, concludeMaintenance, openMaintenance, updateMaintenance } from "./service/maintenance-service";
 import { changePrinterStatus, createPrinter, updatePrinter } from "./service/printer-service";
-import { addTonerCompatibility, createTonerModel, updateTonerCompatibility, updateTonerModel } from "./service/toner-service";
 
 type Values = Record<string, string>;
 
@@ -118,32 +117,6 @@ export async function savePrinterModelAction(_prev: ActionResult | null, form: F
     if (!v.id) return `Modelo "${(await createPrinterModel(db, actorId, input)).name}" cadastrado.`;
     const updated = await updatePrinterModel(db, actorId, { ...input, id: Number(v.id), active: v.active === "on" });
     return `Modelo "${updated.name}" atualizado.`;
-  });
-}
-
-export async function saveTonerModelAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  return run(form, async (actorId, v) => {
-    const input = {
-      manufacturerId: v.manufacturerId,
-      code: v.code ?? "",
-      color: v.color as never,
-      description: v.description,
-      yieldPages: v.yieldPages,
-    };
-    if (!v.id) return `Toner "${(await createTonerModel(db, actorId, input)).code}" cadastrado.`;
-    const updated = await updateTonerModel(db, actorId, { ...input, id: Number(v.id), active: v.active === "on" });
-    return `Toner "${updated.code}" atualizado.`;
-  });
-}
-
-export async function saveCompatibilityAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  return run(form, async (actorId, v) => {
-    if (!v.id) {
-      await addTonerCompatibility(db, actorId, { printerModelId: v.printerModelId, tonerModelId: v.tonerModelId, notes: v.notes });
-      return "Compatibilidade registrada.";
-    }
-    const updated = await updateTonerCompatibility(db, actorId, { id: Number(v.id), notes: v.notes ?? "", active: v.active === "on" });
-    return updated.active ? "Compatibilidade atualizada." : "Compatibilidade desfeita (o registro foi mantido).";
   });
 }
 

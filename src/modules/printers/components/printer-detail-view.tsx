@@ -18,6 +18,9 @@ import { getTechnicians, listMaintenances } from "../queries/maintenance";
 import { getPrinterTickets } from "../queries/tickets";
 import { PrinterHistory } from "./printer-history";
 import { PrinterSupplies } from "./printer-supplies";
+import { PrinterInstallations } from "@/modules/supplies/components/printer-installations";
+import { canRegisterSupplies } from "@/modules/supplies/domain/rules";
+import { getPrinterInstallations } from "@/modules/supplies/queries/installations";
 import { PrinterTickets } from "./printer-tickets";
 import { PrinterMaintenances } from "./printer-maintenances";
 import { PrinterStatusControl } from "./printer-status-control";
@@ -51,6 +54,7 @@ export async function PrinterDetailView({ id: raw, searchParams }: { id: string;
   const canRegister = canRegisterPrinters(access.viewer.role);
   const supplies = tab === "suprimentos" ? await getPrinterSupplies(db, printer.modelId) : [];
   const tonerChoices = tab === "suprimentos" && canRegister ? await getTonerChoices(db) : [];
+  const installations = tab === "suprimentos" ? await getPrinterInstallations(db, printer.id) : [];
   const tickets = tab === "chamados" ? await getPrinterTickets(db, printer.id) : [];
   const [maintenances, technicians] = tab === "manutencoes" ? await Promise.all([listMaintenances(db, printer.id), getTechnicians(db)]) : [[], []];
   const choices = allowedStatusTransitions(printer.status).filter((to) => canChangeStatus(access.viewer.role, printer.status, to));
@@ -114,7 +118,12 @@ export async function PrinterDetailView({ id: raw, searchParams }: { id: string;
       </nav>
 
       {tab === "resumo" && <Sections printer={printer} />}
-      {tab === "suprimentos" && <PrinterSupplies model={printer.model} supplies={supplies} choices={tonerChoices} canEdit={canRegister} />}
+      {tab === "suprimentos" && (
+        <>
+          <PrinterInstallations printer={printer} items={installations} canVoid={canRegisterSupplies(access.viewer.role)} saved={searchParams.instalado === "1"} />
+          <PrinterSupplies model={printer.model} supplies={supplies} choices={tonerChoices} canEdit={canRegister} />
+        </>
+      )}
       {tab === "chamados" && <PrinterTickets printer={printer} tickets={tickets} />}
       {tab === "manutencoes" && <PrinterMaintenances printer={printer} maintenances={maintenances} technicians={technicians} viewerId={access.viewer.id} />}
       {tab === "historico" && <PrinterHistory printerId={printer.id} filter={filter} items={history} />}

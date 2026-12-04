@@ -2,6 +2,7 @@
 // Para liberar um módulo no futuro: criar a rota correspondente e mudar
 // "available" para true. Nenhum outro arquivo precisa ser alterado.
 import {
+  Droplet,
   FileBarChart,
   History,
   LayoutDashboard,
@@ -41,6 +42,7 @@ export const NAVIGATION: NavGroup[] = [
     items: [
       { label: "Estoque", href: "/estoque", icon: Package, available: false },
       { label: "Impressoras", href: "/impressoras", icon: Printer, available: true },
+      { label: "Toners", href: "/toners", icon: Droplet, available: true },
       { label: "Ativos", href: "/ativos", icon: MonitorSmartphone, available: false },
     ],
   },

@@ -29,4 +29,7 @@ export const TONER_COLOR_LABEL: Record<TonerColor, string> = {
   OUTRA: "Outra",
 };
 
+/** Suprimentos sem cor (cilindro, kit de manutenção etc.) mostram um traço. */
+export const tonerColorLabel = (color: TonerColor | null) => (color ? TONER_COLOR_LABEL[color] : "—");
+
 export const colorLabel = (color: boolean | null) => (color === null ? "Não informado" : color ? "Colorida" : "Monocromática");

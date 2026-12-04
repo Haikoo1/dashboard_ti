@@ -79,6 +79,9 @@ model Sector {
 
   printers Printer[]
 
+  stockMovements      StockMovement[]
+  supplyInstallations SupplyInstallation[]
+
   @@map("setores")
 }
 
@@ -104,6 +107,13 @@ model User {
   responsiblePrinters Printer[]
   printerEvents       PrinterEvent[]
   maintenances        Maintenance[]
+
+  stockMovements            StockMovement[]
+  installationsAsTechnician SupplyInstallation[] @relation("InstallationTechnician")
+  installationsRegistered   SupplyInstallation[] @relation("InstallationRegistrar")
+  installationsRemoved      SupplyInstallation[] @relation("InstallationRemover")
+  installationsVoided       SupplyInstallation[] @relation("InstallationVoider")
+  supplyEvents              SupplyEvent[]
 
   @@index([sectorId])
   @@index([role, active])
@@ -184,6 +194,9 @@ model Ticket {
   /// Impressora relacionada (opcional). Só o ticket-service grava.
   printerId Int?     @map("impressora_id")
   printer   Printer? @relation(fields: [printerId], references: [id], onDelete: Restrict)
+
+  stockMovements      StockMovement[]
+  supplyInstallations SupplyInstallation[]
 
   @@index([printerId])
   @@index([status])
@@ -425,6 +438,9 @@ model Printer {
   maintenances Maintenance[]
   tickets      Ticket[]
 
+  stockMovements      StockMovement[]
+  supplyInstallations SupplyInstallation[]
+
   @@index([modelId])
   @@index([sectorId])
   @@index([status])
@@ -482,18 +498,28 @@ model Maintenance {
 }
 
 model TonerModel {
-  id             Int        @id @default(autoincrement())
-  manufacturerId Int        @map("fabricante_id")
-  code           String     @map("codigo") @db.VarChar(60)
-  description    String?    @map("descricao") @db.VarChar(200)
-  color          TonerColor @map("cor")
-  yieldPages     Int?       @map("rendimento_paginas")
-  active         Boolean    @default(true) @map("ativo")
-  createdAt      DateTime   @default(now()) @map("criado_em") @db.Timestamptz(3)
-  updatedAt      DateTime   @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  id             Int              @id @default(autoincrement())
+  manufacturerId Int              @map("fabricante_id")
+  code           String           @map("codigo") @db.VarChar(60)
+  description    String?          @map("descricao") @db.VarChar(200)
+  name           String           @map("nome") @db.VarChar(100)
+  type           SupplyType       @default(TONER) @map("tipo")
+  technology     PrintTechnology? @map("tecnologia")
+  origin         SupplyOrigin?    @map("origem")
+  capacity       String?          @map("capacidade") @db.VarChar(100)
+  notes          String?          @map("observacoes") @db.Text
+  color          TonerColor?      @map("cor")
+  yieldPages     Int?             @map("rendimento_paginas")
+  active         Boolean          @default(true) @map("ativo")
+  createdAt      DateTime         @default(now()) @map("criado_em") @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @map("atualizado_em") @db.Timestamptz(3)
 
-  manufacturer Manufacturer         @relation(fields: [manufacturerId], references: [id], onDelete: Restrict)
-  printers     TonerCompatibility[]
+  manufacturer  Manufacturer         @relation(fields: [manufacturerId], references: [id], onDelete: Restrict)
+  printers      TonerCompatibility[]
+  stock         SupplyStock?
+  movements     StockMovement[]
+  installations SupplyInstallation[]
+  events        SupplyEvent[]
 
   @@index([manufacturerId])
   @@map("modelos_toner")
@@ -515,4 +541,201 @@ model TonerCompatibility {
   @@unique([printerModelId, tonerModelId])
   @@index([tonerModelId])
   @@map("compatibilidade_toner")
+}
+
+// ---------------------------------------------------------------------------
+// Estoque de suprimentos (Etapa 05)
+// ---------------------------------------------------------------------------
+
+enum SupplyType {
+  TONER
+  CARTUCHO_TINTA
+  CILINDRO
+  UNIDADE_IMAGEM
+  KIT_MANUTENCAO
+  OUTRO
+
+  @@map("tipo_suprimento")
+}
+
+enum SupplyOrigin {
+  ORIGINAL
+  COMPATIVEL
+
+  @@map("origem_suprimento")
+}
+
+enum StockMovementType {
+  SALDO_INICIAL
+  ENTRADA_COMPRA
+  ENTRADA_REPOSICAO
+  DEVOLUCAO_ESTOQUE
+  AJUSTE_ENTRADA
+  ENTRADA_OUTRA
+  SAIDA_INSTALACAO
+  SAIDA_TRANSFERENCIA
+  DEVOLUCAO_FORNECEDOR
+  AJUSTE_SAIDA
+  DESCARTE
+  SAIDA_OUTRA
+  ESTORNO
+
+  @@map("tipo_movimentacao")
+}
+
+enum DiscardReason {
+  DEFEITO
+  DANIFICADO
+  VENCIDO
+  INCOMPATIVEL
+  OUTRO
+
+  @@map("motivo_descarte")
+}
+
+enum RemovalReason {
+  ESGOTADO
+  DEFEITO
+  DANIFICADO
+  INCOMPATIVEL
+  OUTRO
+
+  @@map("motivo_retirada")
+}
+
+enum RemovalDestination {
+  DESCARTADO
+  DEVOLVIDO_ESTOQUE
+  DEVOLVIDO_FORNECEDOR
+  OUTRO
+
+  @@map("destino_retirada")
+}
+
+enum SupplyEventType {
+  CADASTRO
+  DADOS_ALTERADOS
+  ESTOQUE_CONFIGURADO
+  ATIVADO
+  DESATIVADO
+
+  @@map("tipo_evento_suprimento")
+}
+
+/// Saldo atual de um suprimento. Só muda junto com uma movimentação (gatilho no banco).
+model SupplyStock {
+  id             Int       @id @default(autoincrement())
+  supplyId       Int       @unique @map("suprimento_id")
+  quantity       Int       @default(0) @map("quantidade")
+  minimum        Int       @default(0) @map("quantidade_minima")
+  unit           String    @default("unidade") @map("unidade") @db.VarChar(30)
+  location       String?   @map("local_armazenamento") @db.VarChar(150)
+  lastMovementAt DateTime? @map("ultima_movimentacao_em") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  supply TonerModel @relation(fields: [supplyId], references: [id], onDelete: Restrict)
+
+  @@map("estoque_suprimentos")
+}
+
+/// Somente inserção. Correções são novas movimentações (estorno ou ajuste).
+model StockMovement {
+  id             Int               @id @default(autoincrement())
+  supplyId       Int               @map("suprimento_id")
+  type           StockMovementType @map("tipo")
+  quantity       Int               @map("quantidade")
+  balanceBefore  Int               @map("saldo_anterior")
+  balanceAfter   Int               @map("saldo_posterior")
+  createdAt      DateTime          @default(now()) @map("criado_em") @db.Timestamptz(3)
+  actorId        Int               @map("usuario_id")
+  reason         String?           @map("justificativa") @db.Text
+  discardReason  DiscardReason?    @map("motivo_descarte")
+  destination    String?           @map("destino") @db.VarChar(200)
+  printerId      Int?              @map("impressora_id")
+  /// Setor da impressora no momento da movimentação.
+  sectorId       Int?              @map("setor_id")
+  ticketId       Int?              @map("pr_id")
+  installationId Int?              @map("instalacao_id")
+  reversesId     Int?              @unique @map("estorna_id")
+  notes          String?           @map("observacoes") @db.Text
+
+  supply       TonerModel          @relation(fields: [supplyId], references: [id], onDelete: Restrict)
+  actor        User                @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  printer      Printer?            @relation(fields: [printerId], references: [id], onDelete: Restrict)
+  sector       Sector?             @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  ticket       Ticket?             @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  installation SupplyInstallation? @relation(fields: [installationId], references: [id], onDelete: Restrict)
+  reverses     StockMovement?      @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversedBy   StockMovement?      @relation("Reversal")
+
+  @@index([supplyId, id])
+  @@index([createdAt])
+  @@index([type, createdAt])
+  @@index([printerId, createdAt])
+  @@index([sectorId, createdAt])
+  @@index([ticketId])
+  @@index([installationId])
+  @@index([actorId])
+  @@map("movimentacoes_estoque")
+}
+
+model SupplyInstallation {
+  id                 Int                 @id @default(autoincrement())
+  printerId          Int                 @map("impressora_id")
+  supplyId           Int                 @map("suprimento_id")
+  sectorId           Int                 @map("setor_id")
+  quantity           Int                 @map("quantidade")
+  installedAt        DateTime            @map("instalada_em") @db.Timestamptz(3)
+  createdAt          DateTime            @default(now()) @map("criado_em") @db.Timestamptz(3)
+  technicianId       Int                 @map("responsavel_id")
+  registeredById     Int                 @map("registrado_por_id")
+  ticketId           Int?                @map("pr_id")
+  notes              String?             @map("observacoes") @db.Text
+  removedAt          DateTime?           @map("retirada_em") @db.Timestamptz(3)
+  removedById        Int?                @map("retirada_por_id")
+  removalReason      RemovalReason?      @map("motivo_retirada")
+  removalDestination RemovalDestination? @map("destino_retirada")
+  removalNotes       String?             @map("observacoes_retirada") @db.Text
+  replacedById       Int?                @map("substituida_por_id")
+  voidedAt           DateTime?           @map("anulada_em") @db.Timestamptz(3)
+  voidedById         Int?                @map("anulada_por_id")
+  voidReason         String?             @map("motivo_anulacao") @db.Text
+  updatedAt          DateTime            @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  printer      Printer              @relation(fields: [printerId], references: [id], onDelete: Restrict)
+  supply       TonerModel           @relation(fields: [supplyId], references: [id], onDelete: Restrict)
+  sector       Sector               @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  technician   User                 @relation("InstallationTechnician", fields: [technicianId], references: [id], onDelete: Restrict)
+  registeredBy User                 @relation("InstallationRegistrar", fields: [registeredById], references: [id], onDelete: Restrict)
+  removedBy    User?                @relation("InstallationRemover", fields: [removedById], references: [id], onDelete: Restrict)
+  voidedBy     User?                @relation("InstallationVoider", fields: [voidedById], references: [id], onDelete: Restrict)
+  ticket       Ticket?              @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  replacedBy   SupplyInstallation?  @relation("Replacement", fields: [replacedById], references: [id], onDelete: Restrict)
+  replaces     SupplyInstallation[] @relation("Replacement")
+  movements    StockMovement[]
+
+  @@index([printerId, installedAt])
+  @@index([supplyId, installedAt])
+  @@index([sectorId, installedAt])
+  @@index([ticketId])
+  @@index([replacedById])
+  @@map("instalacoes_suprimento")
+}
+
+/// Auditoria do cadastro e da configuração de estoque. Somente inserção.
+model SupplyEvent {
+  id        Int             @id @default(autoincrement())
+  supplyId  Int             @map("suprimento_id")
+  actorId   Int             @map("usuario_id")
+  type      SupplyEventType @map("tipo")
+  changes   Json?           @map("alteracoes")
+  createdAt DateTime        @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  supply TonerModel @relation(fields: [supplyId], references: [id], onDelete: Restrict)
+  actor  User       @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([supplyId, createdAt])
+  @@index([actorId])
+  @@map("suprimento_eventos")
 }

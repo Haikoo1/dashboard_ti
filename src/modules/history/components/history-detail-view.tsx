@@ -42,6 +42,7 @@ import { parseTicketNumber } from "@/modules/tickets/queries/detail";
 import type { HistoryTabKey } from "../domain/navigation";
 import { ASSIGNMENT_KIND_LABEL, type OutcomeEntry } from "../domain/trajectory";
 import { getTicketHistory, type TicketHistory } from "../queries/detail";
+import { TicketSupplies } from "@/modules/supplies/components/ticket-supplies";
 import { ExportButtons } from "./export-buttons";
 import { HistoryAccessDenied, getHistoryAccess } from "./history-access";
 
@@ -134,7 +135,12 @@ export async function HistoryDetailView({ number: rawNumber, tab, origin }: Prop
       </nav>
 
       <div className="animate-fade-in">
-        {tab === "resumo" && <SummaryTab history={history} />}
+        {tab === "resumo" && (
+          <div className="space-y-5">
+            <SummaryTab history={history} />
+            <TicketSupplies number={detail.number} viewer={access.viewer} />
+          </div>
+        )}
         {tab === "linha-do-tempo" && (
           <Timeline entries={detail.timeline} now={now} showKind commentHref={(id) => `${tabHref("comentarios")}#comentario-${id}`} />
         )}

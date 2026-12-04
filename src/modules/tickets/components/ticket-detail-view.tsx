@@ -19,6 +19,7 @@ import { isStaff } from "../domain/rules";
 import { TIMELINE_KIND_LABEL, type TimelineEntry } from "../domain/timeline";
 import { getTicketDetail, parseTicketNumber, type TicketComment, type TicketDetail } from "../queries/detail";
 import { BackToList } from "./new-ticket-view";
+import { TicketSupplies } from "@/modules/supplies/components/ticket-supplies";
 import { PrinterStatusBadge } from "@/modules/printers/components/printer-status-badge";
 import { getTicketPrinterOptions } from "@/modules/printers/queries/tickets";
 import { CommentForm, TicketActionsCard, type ActionOptions } from "./ticket-actions";
@@ -84,10 +85,11 @@ export async function TicketDetailView({ number: rawNumber, created }: { number:
       {ticket.statusNote && <StatusNote note={ticket.statusNote} />}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Card icon={<ClipboardList className="size-4" />} title="Descrição">
             <p className="text-sm leading-relaxed whitespace-pre-wrap text-text">{ticket.description}</p>
           </Card>
+          <TicketSupplies number={ticket.number} viewer={viewer} />
           <Comments ticket={ticket} now={now} actions={actions} hasViewer={viewer !== null} />
           <Timeline entries={ticket.timeline} now={now} />
         </div>

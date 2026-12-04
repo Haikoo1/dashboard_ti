@@ -7,7 +7,8 @@ import { createManufacturer, createPrinterModel } from "../src/modules/printers/
 import { editTicket } from "../src/modules/tickets/service/ticket-service";
 import { cancelMaintenance, concludeMaintenance, openMaintenance, updateMaintenance } from "../src/modules/printers/service/maintenance-service";
 import { changePrinterStatus, createPrinter } from "../src/modules/printers/service/printer-service";
-import { addTonerCompatibility, createTonerModel } from "../src/modules/printers/service/toner-service";
+import { addTonerCompatibility } from "../src/modules/supplies/service/compatibility-service";
+import { createSupply } from "../src/modules/supplies/service/supply-service";
 
 type ModelSpec = [manufacturer: string, name: string, kind: "IMPRESSORA" | "MULTIFUNCIONAL" | "ETIQUETAS", technology: "LASER" | "JATO_DE_TINTA" | "TERMICA", color: "sim" | "nao"];
 
@@ -151,7 +152,7 @@ export async function seedDemoToners(db: PrismaClient): Promise<number> {
   const admin = await db.user.findFirstOrThrow({ where: { role: "ADMIN", active: true }, orderBy: { id: "asc" } });
   for (const [maker, code, color, yieldPages, models] of TONERS) {
     const manufacturer = await db.manufacturer.findFirstOrThrow({ where: { name: maker } });
-    const toner = await createTonerModel(db, admin.id, { manufacturerId: manufacturer.id, code, color, yieldPages, description: "Toner fictício" });
+    const toner = await createSupply(db, admin.id, { manufacturerId: manufacturer.id, code, color, yieldPages, description: "Toner fictício" });
     for (const name of models) {
       const model = await db.printerModel.findFirstOrThrow({ where: { name, manufacturerId: manufacturer.id } });
       await addTonerCompatibility(db, admin.id, { printerModelId: model.id, tonerModelId: toner.id });

@@ -13,7 +13,7 @@ export function createTestDb(): PrismaClient {
 
 export async function resetDatabase(db: PrismaClient) {
   await db.$executeRawUnsafe(
-    'TRUNCATE TABLE "compatibilidade_toner", "modelos_toner", "impressora_eventos", "manutencoes", "impressoras", "modelos_impressora", "fabricantes", "pr_eventos", "pr_comentarios", "prs", "usuarios", "setores", "prioridades", "categorias", "contador_prs" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "movimentacoes_estoque", "instalacoes_suprimento", "suprimento_eventos", "estoque_suprimentos", "compatibilidade_toner", "modelos_toner", "impressora_eventos", "manutencoes", "impressoras", "modelos_impressora", "fabricantes", "pr_eventos", "pr_comentarios", "prs", "usuarios", "setores", "prioridades", "categorias", "contador_prs" RESTART IDENTITY CASCADE',
   );
 }
 

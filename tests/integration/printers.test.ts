@@ -150,7 +150,7 @@ describe("integridade no banco", () => {
 
   it("compatibilidade de toner: vários por modelo, sem par repetido", async () => {
     const { hp, model } = await bootstrap();
-    const toner = (code: string) => db.tonerModel.create({ data: { manufacturerId: hp.id, code, color: "PRETO" } });
+    const toner = (code: string) => db.tonerModel.create({ data: { manufacturerId: hp.id, code, name: code, color: "PRETO" } });
     const [a, b] = [await toner("CF258A"), await toner("CF258X")];
     await db.tonerCompatibility.createMany({ data: [a, b].map((t) => ({ printerModelId: model.id, tonerModelId: t.id })) });
     await expect(db.tonerCompatibility.create({ data: { printerModelId: model.id, tonerModelId: a.id } })).rejects.toThrow();

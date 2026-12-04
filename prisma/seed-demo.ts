@@ -289,7 +289,7 @@ async function main() {
 
     console.log(`→ Limpando dados operacionais de "${dbName}"...`);
     await db.$executeRawUnsafe(
-      'TRUNCATE TABLE "compatibilidade_toner", "modelos_toner", "impressora_eventos", "manutencoes", "impressoras", "modelos_impressora", "fabricantes", "pr_eventos", "pr_comentarios", "prs", "usuarios", "setores" RESTART IDENTITY',
+      'TRUNCATE TABLE "movimentacoes_estoque", "instalacoes_suprimento", "suprimento_eventos", "estoque_suprimentos", "compatibilidade_toner", "modelos_toner", "impressora_eventos", "manutencoes", "impressoras", "modelos_impressora", "fabricantes", "pr_eventos", "pr_comentarios", "prs", "usuarios", "setores" RESTART IDENTITY',
     );
 
     // --- Setores e usuários ------------------------------------------------

@@ -6,6 +6,7 @@
 import "dotenv/config";
 import { createPrismaClient } from "../src/lib/db";
 import { checkPrinterIntegrity } from "../src/modules/printers/queries/integrity";
+import { checkSupplyIntegrity } from "../src/modules/supplies/queries/integrity";
 import { checkIntegrity } from "../src/modules/tickets/queries/integrity";
 
 const TARGETS = [
@@ -30,13 +31,17 @@ async function main() {
       ]);
       const report = await checkIntegrity(db, new Date());
       const printers = await checkPrinterIntegrity(db);
-      const ok = report.ticketProblems.length === 0 && report.generalProblems.length === 0 && printers.problems.length === 0;
+      const supplies = await checkSupplyIntegrity(db);
+      const ok =
+        report.ticketProblems.length === 0 && report.generalProblems.length === 0 && printers.problems.length === 0 && supplies.problems.length === 0;
       failed ||= !ok;
 
       console.log(`\n${ok ? "✔" : "✖"} Banco ${target.label}`);
       console.log(`  Cadastros: ${users} usuários, ${sectors} setores, ${priorities} prioridades, ${categories} categorias`);
       console.log(`  PRs: ${report.tickets} · eventos: ${report.events} · comentários: ${report.comments}`);
       console.log(`  Impressoras: ${printers.printers} · eventos: ${printers.events} · manutenções: ${printers.maintenances}`);
+      console.log(`  Suprimentos: ${supplies.supplies} · movimentações: ${supplies.movements}`);
+      for (const p of supplies.problems.slice(0, 20)) console.log(`  ✖ ${p.name}: ${p.problems.join("; ")}`);
       for (const p of printers.problems.slice(0, 20)) console.log(`  ✖ ${p.name}: ${p.problems.join("; ")}`);
       for (const p of report.generalProblems) console.log(`  ✖ ${p}`);
       for (const t of report.ticketProblems.slice(0, 20)) {
@@ -44,7 +49,7 @@ async function main() {
         for (const p of t.problems) console.log(`      - ${p}`);
       }
       if (report.ticketProblems.length > 20) console.log(`  … e mais ${report.ticketProblems.length - 20} PRs com problemas.`);
-      if (ok) console.log("  Histórico íntegro: PRs e impressoras reconstruídos a partir dos eventos conferem com o gravado.");
+      if (ok) console.log("  Histórico íntegro: PRs, impressoras e saldos de estoque refeitos pelo histórico conferem com o gravado.");
     } finally {
       await db.$disconnect();
     }

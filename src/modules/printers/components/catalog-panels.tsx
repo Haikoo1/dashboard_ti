@@ -1,15 +1,16 @@
 "use client";
 
-// Catálogo: modelos de impressora, toners, compatibilidade e fabricantes, com cadastro e edição (administradores).
+// Catálogo: modelos de impressora, compatibilidade e fabricantes, com cadastro e edição (administradores).
+// Os modelos de toner são cadastrados no módulo Toners.
 import { useState } from "react";
 import { Field, FormDialog, inputClass } from "@/components/ui/form-dialog";
 import { Notice } from "@/modules/people/components/panel-parts";
 import { saveManufacturerAction, savePrinterModelAction } from "../actions";
-import { KIND_LABEL, TECHNOLOGY_LABEL, TONER_COLOR_LABEL, colorLabel } from "../domain/labels";
+import { KIND_LABEL, TECHNOLOGY_LABEL, colorLabel } from "../domain/labels";
 import { PRINTER_KINDS, PRINT_TECHNOLOGIES } from "../domain/schemas";
 import type { Catalog } from "../queries/catalog";
 import { ActiveCheckbox, Panel, Row, editTrigger, newTrigger, type DialogProps } from "./catalog-parts";
-import { CompatibilityDialog, TonerDialog, modelName, tonerName } from "./toner-dialogs";
+import { CompatibilityDialog, modelName, tonerName } from "@/modules/supplies/components/compatibility-dialog";
 
 type Manufacturer = Catalog["manufacturers"][number];
 type Model = Catalog["models"][number];
@@ -46,31 +47,13 @@ export function CatalogPanels({ catalog, canEdit }: { catalog: Catalog; canEdit:
         ))}
       </Panel>
       <Panel
-        title="Modelos de toner"
-        action={canEdit && active.length > 0 && <TonerDialog manufacturers={active} trigger={newTrigger("Novo toner")} onSuccess={setNotice} />}
-        empty={catalog.toners.length === 0 ? "Nenhum toner cadastrado." : null}
-        head={["Fabricante", "Código", "Cor", "Descrição", "Rendimento", "Modelos compatíveis", "Situação"]}
-      >
-        {catalog.toners.map((t) => (
-          <Row
-            key={t.id}
-            active={t.active}
-            cells={[t.manufacturer.name, t.code, TONER_COLOR_LABEL[t.color], t.description ?? "—", t.yieldPages ? `${t.yieldPages.toLocaleString("pt-BR")} páginas` : "—", t._count.printers]}
-          >
-            {canEdit && (
-              <TonerDialog toner={t} manufacturers={catalog.manufacturers.filter((f) => f.active || f.id === t.manufacturerId)} trigger={editTrigger(t.code)} onSuccess={setNotice} />
-            )}
-          </Row>
-        ))}
-      </Panel>
-      <Panel
         title="Compatibilidade de toner"
         action={
           canEdit && linkableModels.length > 0 && linkableToners.length > 0 && (
             <CompatibilityDialog printerModels={linkableModels} toners={linkableToners} trigger={newTrigger("Nova compatibilidade")} onSuccess={setNotice} />
           )
         }
-        empty={catalog.compatibilities.length === 0 ? "Nenhuma compatibilidade registrada. Cadastre o modelo de impressora e o toner." : null}
+        empty={catalog.compatibilities.length === 0 ? "Nenhuma compatibilidade registrada. Cadastre o modelo de impressora aqui e o toner no módulo Toners." : null}
         head={["Modelo de impressora", "Toner", "Observação", "Situação"]}
       >
         {catalog.compatibilities.map((c) => (

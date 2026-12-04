@@ -1,18 +1,19 @@
 // Toners e compatibilidade (catálogo e aba Suprimentos) contra o banco de TESTES.
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { PrinterError } from "@/modules/printers/domain/rules";
 import { getCatalog, getPrinterSupplies } from "@/modules/printers/queries/catalog";
 import { createManufacturer, createPrinterModel, updatePrinterModel } from "@/modules/printers/service/catalog-service";
-import { addTonerCompatibility, createTonerModel, updateTonerCompatibility, updateTonerModel } from "@/modules/printers/service/toner-service";
+import { SupplyError } from "@/modules/supplies/domain/rules";
+import { addTonerCompatibility, updateTonerCompatibility } from "@/modules/supplies/service/compatibility-service";
+import { createSupply as createTonerModel, updateSupply as updateTonerModel } from "@/modules/supplies/service/supply-service";
 import { createTestDb, resetDatabase } from "../helpers/scenario";
 
 const db = createTestDb();
 afterAll(() => db.$disconnect());
 beforeEach(() => resetDatabase(db));
 
-async function expectError(promise: Promise<unknown>, code: PrinterError["code"], field?: string) {
+async function expectError(promise: Promise<unknown>, code: SupplyError["code"], field?: string) {
   await expect(promise).rejects.toSatisfy(
-    (e: unknown) => e instanceof PrinterError && e.code === code && (field === undefined || e.field === field),
+    (e: unknown) => e instanceof SupplyError && e.code === code && (field === undefined || e.field === field),
   );
 }
 

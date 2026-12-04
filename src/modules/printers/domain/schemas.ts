@@ -8,19 +8,19 @@ export const PRINTER_CONNECTIONS = ["REDE", "USB", "OUTRA"] as const;
 export const PRINTER_STATUSES = ["ATIVA", "INATIVA", "MANUTENCAO", "INDISPONIVEL"] as const;
 
 /** Entrada dos formulários: só os campos de R são obrigatórios. */
-type FormInput<T, R extends keyof T> = Pick<T, R> & Partial<Omit<T, R>>;
+export type FormInput<T, R extends keyof T> = Pick<T, R> & Partial<Omit<T, R>>;
 
 const emptyToNull = (v: unknown) => (v === undefined || v === null || (typeof v === "string" && v.trim() === "") ? null : v);
-const optional = <S extends z.ZodType>(schema: S) => z.preprocess(emptyToNull, schema.nullable());
+export const optional = <S extends z.ZodType>(schema: S) => z.preprocess(emptyToNull, schema.nullable());
 
-const requiredId = (message: string) => z.coerce.number({ error: message }).int(message).positive(message);
+export const requiredId = (message: string) => z.coerce.number({ error: message }).int(message).positive(message);
 const requiredText = (label: string, min: number, max: number) =>
   z
     .string({ error: `Informe ${label}.` })
     .trim()
     .min(min, `Informe ${label} (ao menos ${min} caracteres).`)
     .max(max, `Use no máximo ${max} caracteres.`);
-const optionalText = (max: number) => optional(z.string().trim().max(max, `Use no máximo ${max} caracteres.`));
+export const optionalText = (max: number) => optional(z.string().trim().max(max, `Use no máximo ${max} caracteres.`));
 /** Identificadores comparados sem diferenciar maiúsculas. */
 const optionalCode = (max: number) => optional(z.string().trim().toUpperCase().max(max, `Use no máximo ${max} caracteres.`));
 
@@ -117,21 +117,3 @@ export type PrinterModelInput = FormInput<z.input<typeof printerModelSchema>, "m
 
 export const TONER_COLORS = ["PRETO", "CIANO", "MAGENTA", "AMARELO", "TRICOLOR", "OUTRA"] as const;
 
-export const tonerModelSchema = z.object({
-  manufacturerId: requiredId("Escolha o fabricante."),
-  code: z.string({ error: "Informe o código do toner." }).trim().toUpperCase().min(1, "Informe o código do toner.").max(60, "Use no máximo 60 caracteres."),
-  color: z.enum(TONER_COLORS, { error: "Escolha a cor." }),
-  description: optionalText(200),
-  yieldPages: optional(
-    z.coerce.number({ error: "Informe o rendimento em páginas (número inteiro)." }).int("Informe um número inteiro de páginas.").positive("O rendimento deve ser maior que zero.").max(10_000_000, "Rendimento alto demais."),
-  ),
-});
-export type TonerModelInput = FormInput<z.input<typeof tonerModelSchema>, "manufacturerId" | "code" | "color">;
-
-export const compatibilityNotesSchema = optionalText(300);
-export const compatibilitySchema = z.object({
-  printerModelId: requiredId("Escolha o modelo de impressora."),
-  tonerModelId: requiredId("Escolha o toner."),
-  notes: compatibilityNotesSchema,
-});
-export type CompatibilityInput = FormInput<z.input<typeof compatibilitySchema>, "printerModelId" | "tonerModelId">;
