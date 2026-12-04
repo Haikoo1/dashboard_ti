@@ -1,244 +1,336 @@
 # Sistema de Gestão de TI
 
-Sistema de gerenciamento do departamento de TI, para uso local (sem login).
-Módulos concluídos: **Dashboard** (Etapa 01), **Gerenciamento de PRs** (Etapa 02), **Histórico de PRs** (Etapa 03)
-e **Gerenciamento de Impressoras** (Etapa 04).
-Os demais itens do menu aparecem como "Em breve".
+Um painel para o departamento de TI acompanhar chamados, impressoras e toners. Roda no seu computador,
+com banco de dados próprio, e não depende de nenhum serviço na internet para funcionar.
 
-## Tecnologias
+## O que você consegue fazer
 
-| Camada | Tecnologia |
+| Módulo | Para que serve |
 |---|---|
-| Aplicação (interface + servidor) | Next.js 16 · React 19 · TypeScript |
-| Estilo | Tailwind CSS 4 |
-| Gráficos | Recharts 3 |
-| Exportação | exceljs 4.4 (Excel) · @react-pdf/renderer 4.9 (PDF) |
-| Banco de dados | PostgreSQL 18 (instância própria do projeto) |
-| Acesso ao banco | Prisma 7 |
+| Dashboard | Ver de relance o volume de chamados, atrasos, desempenho da equipe e tempos de atendimento |
+| PRs (Pedidos de Requisição) | Abrir, atender e encerrar chamados, com prazos e linha do tempo |
+| Histórico | Consultar o que já foi atendido, achar soluções antigas, enxergar problemas repetidos e exportar relatórios |
+| Impressoras | Manter o cadastro dos equipamentos, manutenções e chamados de cada um |
+| Toners | Controlar modelos, estoque, movimentações e trocas nas impressoras (em desenvolvimento) |
 
-## Pré-requisitos
+Os itens do menu marcados como "Em breve" ainda não existem.
 
-- Node.js 20 ou superior
-- PostgreSQL instalado no Windows (só são usados os programas dele; o projeto cria um servidor próprio, separado)
+> **Atenção:** o sistema não tem login. Quem usa o computador pode escolher qualquer usuário. A escolha
+> serve para registrar quem fez cada ação, e não para proteger os dados. Não exponha o sistema na rede
+> nem na internet.
 
-## Primeira execução
+## Instalação
 
-```bash
-# 1. Instalar as dependências
+Os passos abaixo foram escritos para Windows com PowerShell. Reserve uns 15 minutos na primeira vez.
+
+### 1. Instale os programas necessários
+
+| Programa | Versão | Instalação pelo terminal |
+|---|---|---|
+| Git | recente | `winget install Git.Git` |
+| Node.js | 20.19+, 22.12+ ou 24+ | `winget install OpenJS.NodeJS.LTS` |
+| PostgreSQL | testado com a 18 | `winget install PostgreSQL.PostgreSQL.18` |
+
+Você também pode baixar os instaladores nos sites oficiais. Depois de instalar, **feche e abra o
+terminal** e confira:
+
+```powershell
+node --version
+```
+
+O projeto usa apenas os programas do PostgreSQL. Ele cria um servidor separado, na porta 5433, com os
+dados dentro da própria pasta, sem mexer em outro banco que você já tenha.
+
+### 2. Baixe o projeto
+
+```powershell
+git clone https://github.com/Haikoo1/dashboard_ti.git
+```
+
+```powershell
+cd dashboard_ti
+```
+
+### 3. Crie o arquivo de configuração
+
+Faça isso **antes** de instalar as dependências. Sem o arquivo `.env`, o `npm install` falha com
+`Cannot resolve environment variable: DATABASE_URL`.
+
+```powershell
+Copy-Item .env.example .env
+```
+
+```powershell
+notepad .env
+```
+
+Troque `troque_esta_senha` por uma senha sua nos **quatro lugares** em que ela aparece
+(`POSTGRES_PASSWORD` e os três endereços de banco). Use letras e números: símbolos como `@`, `#` ou `/`
+quebram o endereço.
+
+Escolha a senha agora. O banco grava a senha na criação, e mudar o `.env` depois não a altera.
+
+### 4. Instale as dependências
+
+```powershell
 npm install
+```
 
-# 2. Criar o arquivo de configuração e definir uma senha própria
-cp .env.example .env
+### 5. Ligue o banco e crie as tabelas
 
-# 3. Ligar o banco do projeto (porta 5433, acessível só deste computador)
-#    Na primeira vez, cria a pasta .pgdata/ e os bancos gestao_ti, gestao_ti_demo e gestao_ti_test
+```powershell
 npm run db:up
+```
 
-# 4. Criar as tabelas e a configuração inicial no banco real
-npm run db:migrate
+```powershell
+npx prisma migrate deploy
+```
+
+```powershell
 npm run db:seed
+```
 
-# 5. (Opcional) Montar o banco de demonstração com dados fictícios
-#    Para usá-lo, defina APP_DATA_MODE=demo no .env
-npm run db:demo
+O primeiro comando cria a pasta `.pgdata/` e três bancos. O segundo cria as tabelas no banco real. O
+terceiro cadastra as prioridades (com seus prazos) e as categorias.
 
-# 6. Iniciar a aplicação em modo de desenvolvimento
+### 6. Abra o sistema
+
+```powershell
 npm run dev
 ```
 
-Acesse http://localhost:3000.
+Acesse http://localhost:3000. Para encerrar, aperte `Ctrl+C` no terminal.
 
-## Comandos
+## Primeiro acesso
+
+O banco real começa vazio. Em **Configurações → Usuários e setores**:
+
+1. cadastre os setores da empresa;
+2. cadastre um administrador (ele vira o usuário atual na hora);
+3. cadastre os técnicos e os solicitantes.
+
+Enquanto não houver um administrador ativo, qualquer pessoa pode cadastrar. Depois, só administradores.
+O sistema não exclui usuários nem setores: você os desativa. Para trocar de usuário, use o seletor no
+canto superior direito.
+
+## Quer só conhecer? Use a demonstração
+
+A demonstração enche um banco separado com dados fictícios: usuários, milhares de chamados e impressoras.
+
+```powershell
+npm run db:demo
+```
+
+Abra o `.env`, mude para `APP_DATA_MODE=demo` e reinicie o `npm run dev`. Uma faixa amarela no topo
+avisa que os dados são fictícios. Para voltar aos seus dados, use `APP_DATA_MODE=real`.
+
+Rodar `npm run db:demo` de novo apaga o que você fez na demonstração e gera tudo outra vez.
+
+## No dia a dia
+
+O banco não liga sozinho com o Windows. Dentro da pasta do projeto:
+
+```powershell
+npm run db:up
+```
+
+```powershell
+npm run dev
+```
+
+Quando terminar:
+
+```powershell
+npm run db:down
+```
+
+Para um uso mais rápido, sem o modo de desenvolvimento, gere a versão final uma vez e inicie com
+`npm start`:
+
+```powershell
+npm run build
+```
+
+```powershell
+npm start
+```
+
+## Backup e atualização
+
+Seus dados ficam em `.pgdata/`, fora do Git. **Apagar essa pasta apaga tudo.** Com o banco ligado, faça
+uma cópia assim (o comando pede a senha do `.env`; ajuste o `18` se a sua versão for outra):
+
+```powershell
+New-Item -ItemType Directory -Force backups
+```
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\pg_dump.exe" -h localhost -p 5433 -U gestao_ti -Fc -f backups\gestao_ti.dump gestao_ti
+```
+
+Para atualizar o sistema, faça o backup, encerre o `npm run dev` e rode:
+
+```powershell
+git pull
+```
+
+```powershell
+npm install
+```
+
+```powershell
+npm run db:up
+```
+
+```powershell
+npx prisma migrate deploy
+```
+
+## Se algo der errado
+
+| O que aparece | O que fazer |
+|---|---|
+| `Cannot resolve environment variable: DATABASE_URL` | Falta o arquivo `.env`. Volte ao passo 3 |
+| `PostgreSQL não encontrado` | Instale o PostgreSQL, ou aponte a pasta `bin` dele em `PG_BIN` no `.env` |
+| O PowerShell diz que a execução de scripts está desabilitada | Use `npm.cmd` e `npx.cmd` no lugar de `npm` e `npx` |
+| Senha recusada pelo banco | A senha do `.env` difere da usada na criação. Volte à anterior |
+| Porta 5433 ocupada | Antes do primeiro `db:up`, troque a porta em `POSTGRES_PORT` e nos três endereços |
+| Porta 3000 ocupada | O Next.js oferece outra porta: use o endereço que ele mostrar no terminal |
+| A tela pede para ligar o banco | Rode `npm run db:up` e recarregue a página |
+
+Se o banco não ligar, o motivo costuma estar em `.pgdata/server.log`.
+
+## Como cada módulo funciona
+
+### Perfis
+
+| Perfil | O que pode fazer |
+|---|---|
+| Administrador | Tudo, inclusive cadastros, catálogos, ajustes de estoque e estornos |
+| Técnico | Atender chamados, cuidar de status, local, rede e manutenção das impressoras, registrar movimentações e trocas de toner |
+| Solicitante | Abrir chamados no próprio nome e comentar neles. Não acessa Histórico, Impressoras nem Toners |
+
+Ao abrir um chamado, o solicitante pode indicar a impressora, sem ver os dados de rede.
+
+### PRs (chamados)
+
+Cada chamado recebe um número no formato `PR-AAAA-NNNN`, que recomeça a cada ano.
+
+| Tela | O que você faz nela |
+|---|---|
+| Listagem (`/prs`) | Pesquisar, filtrar e ordenar. Os filtros ficam no endereço, então dá para salvar nos favoritos |
+| Novo PR (`/prs/novo`) | Abrir um chamado vendo os prazos antes de salvar |
+| Detalhes (`/prs/PR-2026-0001`) | Atender, comentar e acompanhar a linha do tempo |
+
+- **Status:** Aberto, Em andamento e Pendente são os chamados em atendimento. Concluído e Cancelado
+  encerram o chamado, que a partir daí aceita só comentários.
+- **Responsável:** técnico ou administrador ativo. Quem inicia um chamado sem responsável assume. Para
+  concluir é preciso ter um.
+- **Prazos:** contam da abertura, conforme a prioridade. Se a prioridade ficar mais urgente, o prazo
+  nunca aumenta. Se ficar menos urgente, vale abertura mais o novo prazo. A primeira resposta já dada não muda.
+- **Próximo do vencimento:** resta 25% ou menos do prazo.
+- **Reabertura:** só chamados concluídos há até 30 dias, com justificativa.
+- **Setor:** fica o do solicitante no dia da abertura.
+- **Edição ao mesmo tempo:** se alguém alterar o chamado enquanto você preenche um formulário, o sistema
+  recusa a gravação e mostra a versão atual.
+- **Registro:** cada ação vira um evento, gravado junto com a alteração. O Dashboard usa esses eventos
+  para reconstruir a situação em qualquer data.
+
+### Dashboard
+
+Os cartões, alertas, atividades e técnicos levam à listagem já filtrada. Você escolhe o período (7, 30
+ou 90 dias, este ano ou personalizado), e a escolha fica no endereço (`/dashboard?periodo=90d&agrupar=mes`).
+
+- Todas as datas seguem o horário de Brasília.
+- Registrados e concluídos contam o que aconteceu dentro do período. Abertos, em andamento, pendentes e
+  atrasados mostram a situação no fim dele. Para períodos passados, esses cartões não abrem a listagem.
+- A comparação usa o período anterior de mesma duração. Sem dados antes, aparece "Sem base de comparação".
+- Prazos de resolução cadastrados: Crítica 4h, Alta 8h, Média 24h, Baixa 72h.
+- A primeira resposta é a primeira ação de alguém que não seja o solicitante.
+- Os tempos contam noites, fins de semana e feriados.
+- Alertas e atividades mostram sempre o agora, qualquer que seja o filtro.
+
+### Histórico
+
+Consulta do que já aconteceu, somente leitura, para a equipe de TI.
+
+| Aba | O que você encontra |
+|---|---|
+| Consulta (`/historico`) | Qualquer chamado, com filtros rápidos e pesquisa sem depender de acentos |
+| Detalhe (`/historico/PR-2026-0001`) | Tempos, linha do tempo, responsáveis, prioridades, comentários e soluções |
+| Soluções (`/historico/solucoes`) | O que já foi tentado, inclusive soluções que não resolveram |
+| Recorrentes (`/historico/recorrentes`) | Chamados com títulos parecidos, que indicam problema repetido |
+| Estatísticas (`/historico/estatisticas`) | Indicadores, gráficos e comparação entre períodos |
+
+Cada aba e cada chamado exportam para **Excel** e **PDF** (até 10.000 linhas no Excel e 500 por tabela
+no PDF, com aviso). Comentários internos só aparecem para a equipe de TI, inclusive nos arquivos.
+
+### Impressoras
+
+| Tela | O que você faz nela |
+|---|---|
+| Visão geral (`/impressoras`) | Ver situação, chamados e quem precisa de atenção, com o motivo |
+| Equipamentos (`/impressoras/lista`) | Pesquisar e filtrar. IP e MAC repetidos geram aviso. Série e patrimônio não se repetem |
+| Detalhes (`/impressoras/1`) | Resumo, suprimentos, chamados, manutenções e histórico |
+| Catálogo (`/impressoras/catalogo`) | Fabricantes, modelos e compatibilidade com toners |
+
+- Os status Ativa, Em manutenção e Indisponível alternam entre si. Uma impressora inativa só volta para
+  Ativa. Sair de Ativa, inativar e reativar pedem motivo.
+- Ninguém apaga impressoras nem eventos. Para corrigir, registre uma nova alteração.
+- Manutenção encerrada não muda mais.
+- Cada chamado aceita no máximo uma impressora. Chamado encerrado e impressora inativa não recebem
+  vínculo novo.
+- Precisam de atenção as impressoras em manutenção ou indisponíveis, com chamado atrasado ou crítico, ou
+  com 3 ou mais chamados nos últimos 90 dias.
+
+### Toners
+
+| Tela | O que você faz nela |
+|---|---|
+| Modelos (`/toners/modelos`) | Cadastrar toners e outros suprimentos e dizer em quais impressoras servem |
+| Estoque (`/toners/estoque`) | Ver saldo, mínimo, local e situação |
+| Movimentações (`/toners/movimentacoes`) | Registrar entradas, saídas, ajustes, devoluções e descartes |
+| Instalações (`/toners/instalacoes`) | Registrar instalação ou troca em uma impressora |
+
+- O saldo muda apenas por movimentação e nunca fica negativo. Para corrigir um erro, o administrador
+  estorna a movimentação ou anula a instalação. O histórico permanece.
+- Ajuste, devolução, descarte, transferência, estorno e saídas do tipo "outras" pedem justificativa.
+- A data da instalação pode voltar até 30 dias e nunca fica no futuro.
+- Modelo inativo não recebe compra nem reposição, mas pode ser usado até zerar.
+- Você pode ligar a instalação a um chamado em atendimento. Se o chamado tem impressora, precisa ser a
+  mesma. O chamado e o histórico mostram os suprimentos usados.
+
+Alertas, indicadores e gráficos de toners ainda não existem.
+
+## Para quem vai mexer no código
+
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, Prisma 7, PostgreSQL, Recharts, exceljs e
+@react-pdf/renderer.
+
+| Pasta | Conteúdo |
+|---|---|
+| `src/app/` | Páginas e rotas |
+| `src/modules/` | Um diretório por módulo, com regras, consultas, serviços e componentes |
+| `prisma/` | Estrutura do banco, migrações e dados de demonstração |
+| `scripts/` | Controle do banco local, demonstração e conferência de integridade |
+| `tests/` | Testes de integração |
 
 | Comando | O que faz |
 |---|---|
-| `npm run dev` | Inicia a aplicação em modo de desenvolvimento |
-| `npm run build` | Gera a versão de produção (verifica erros) |
-| `npm run lint` | Verifica padrões de código |
-| `npm run typecheck` | Verifica erros de tipagem |
-| `npm test` | Roda os testes automáticos (usa o banco `gestao_ti_test`; o banco precisa estar ligado) |
-| `npm run db:up` / `db:down` | Liga / desliga o banco de dados |
-| `npm run db:status` | Mostra se o banco está ligado |
-| `npm run db:migrate` | Aplica alterações da estrutura do banco (real) |
-| `npm run db:seed` | Cadastra a configuração inicial (prioridades com SLA e categorias) no banco real |
-| `npm run db:demo` | Recria o banco de **demonstração** com dados fictícios |
-| `npm run db:check` | Confere a integridade dos bancos real e de demonstração (somente leitura): reconstrói cada PR e cada impressora (com manutenções) a partir do histórico e compara com o gravado |
+| `npm run dev` | Inicia em modo de desenvolvimento |
+| `npm run build` / `npm start` | Gera e inicia a versão final |
+| `npm run lint` | Confere o padrão do código |
+| `npm run typecheck` | Confere os tipos (rode depois do `build` em uma cópia nova) |
+| `npm test` | Roda os testes no banco `gestao_ti_test`, que é apagado a cada execução |
+| `npm run db:up` / `db:down` / `db:status` | Liga, desliga e mostra o estado do banco |
+| `npm run db:migrate` | Cria e aplica migrações durante o desenvolvimento |
+| `npm run db:seed` | Cadastra prioridades e categorias |
+| `npm run db:demo` | Recria o banco de demonstração |
+| `npm run db:check` | Compara histórico e dados gravados nos bancos real e de demonstração, sem alterar nada |
 | `npm run db:studio` | Abre um visualizador do banco no navegador |
 
-## Bancos de dados
-
-| Banco | Conteúdo |
+| Banco | Para que serve |
 |---|---|
-| `gestao_ti` | Dados **reais** |
-| `gestao_ti_demo` | Dados **fictícios** de demonstração, isolados do real |
-| `gestao_ti_test` | Usado só pelos testes automáticos (apagado a cada execução) |
-
-> O banco **não liga sozinho** com o Windows. Rode `npm run db:up` antes de trabalhar.
-> Os dados ficam em `.pgdata/` (fora do Git). Apagar essa pasta apaga todos os dados locais.
-
-## Primeiros passos no banco real
-
-O banco real começa vazio (sem usuários nem setores). Em **Configurações → Usuários e setores**:
-
-1. cadastre os setores da empresa;
-2. cadastre um administrador (ele passa a ser o usuário atual automaticamente);
-3. cadastre técnicos e solicitantes.
-
-Enquanto não existir administrador ativo, os cadastros ficam liberados. Depois, só administradores
-podem cadastrar ou editar. Nada é excluído: usuários e setores fora de uso são desativados.
-
-### Usuário atual (sem login)
-
-O seletor no canto superior direito define quem está usando o sistema neste navegador. Esse usuário
-fica registrado em cada ação (abertura, atribuição, comentários...).
-
-> **Limitação de segurança:** o sistema não tem autenticação. Qualquer pessoa com acesso ao computador
-> pode trocar de usuário. A identificação serve para **registrar** quem fez cada ação, não para **proteger**.
-
-## Gerenciamento de PRs
-
-PR = Pedido de Requisição (chamado). Numeração `PR-AAAA-NNNN`, reiniciada a cada ano.
-
-| Tela | O que faz |
-|---|---|
-| Listagem (`/prs`) | Pesquisa por número, título ou solicitante; filtros por status, situação (atrasado, próximo do vencimento, crítico), prioridade, categoria, responsável, setor, impressora e período; ordenação e paginação. Os filtros ficam no endereço |
-| Novo PR (`/prs/novo`) | Abertura com prévia dos prazos e impressora opcional. Solicitantes abrem só em seu nome |
-| Detalhes (`/prs/PR-2026-0001`) | Informações, solicitante, atendimento, prazos (SLA), comentários e linha do tempo completa |
-
-**Ações** (na página de detalhes, só para técnicos e administradores): iniciar/retomar atendimento,
-marcar como pendente (com motivo), concluir (solução, observações e confirmação), cancelar (com justificativa),
-reabrir (até 30 dias após a conclusão), atribuir/trocar/remover responsável, alterar prioridade e editar
-título, descrição e categoria. Solicitantes comentam nos próprios PRs.
-
-### Regras dos PRs
-
-- **Status:** Aberto → Em andamento ou Pendente; Em andamento ↔ Pendente; qualquer um dos três →
-  Concluído ou Cancelado. Concluído e Cancelado encerram o PR (só comentários continuam).
-- **Responsável:** só técnicos e administradores ativos. Iniciar o atendimento sem responsável atribui
-  quem está agindo. Concluir exige responsável; durante o atendimento ele não pode ser removido.
-- **Prazos:** na abertura, abertura + SLA da prioridade. Ao mudar a prioridade: se ficar **mais urgente**,
-  vale o menor entre o prazo atual e "agora + novo SLA" (nunca aumenta); se ficar **menos urgente**,
-  abertura + novo SLA. Se a primeira resposta já aconteceu, o prazo dela não muda.
-- **Próximo do vencimento:** resta 25% ou menos do prazo total.
-- **Reabertura:** só PRs concluídos, até 30 dias, com justificativa. Volta para Em andamento com o mesmo
-  responsável e o mesmo prazo.
-- **Setor:** registrado na abertura (setor do solicitante naquele momento); não é editável.
-- **Alteração simultânea:** se outra pessoa alterar o PR enquanto você preenche um formulário, a gravação
-  é recusada e a página mostra a versão atual.
-
-### Registro das ações
-
-Toda ação gera um evento em `pr_eventos`, gravado na mesma transação da alteração (ou tudo é gravado,
-ou nada é). É com esse histórico que o Dashboard reconstrói a situação de cada PR em qualquer data.
-`npm run db:check` confere que o histórico reconstruído é igual ao que está gravado.
-
-## Gerenciamento de Impressoras
-
-| Tela | O que faz |
-|---|---|
-| Visão geral (`/impressoras`) | Contagem por situação, impressoras com chamados, quem precisa de atenção (com o motivo) e distribuição por setor, fabricante e modelo |
-| Equipamentos (`/impressoras/lista`) | Pesquisa, filtros por setor, fabricante, modelo e status, ordenação e paginação |
-| Nova / editar | Identificação, localização e rede. IP e MAC repetidos geram aviso; número de série e patrimônio não se repetem |
-| Detalhes (`/impressoras/1`) | Abas Resumo, Suprimentos (toners compatíveis), Chamados (PRs vinculados), Manutenções e Histórico |
-| Catálogo (`/impressoras/catalogo`) | Fabricantes, modelos de impressora, modelos de toner e compatibilidade |
-
-### Quem pode fazer o quê
-
-| Perfil | Permissões |
-|---|---|
-| Administrador | Cadastro e identificação, catálogo, toners e compatibilidade, inativar e reativar, e tudo do técnico |
-| Técnico | Status, localização, rede e manutenções; consulta o restante |
-| Solicitante | Não acessa o módulo. Só escolhe a impressora ao abrir um PR (vê identificação, setor e local, sem dados de rede) |
-
-Vale a mesma **limitação de segurança** do sistema: sem autenticação, o perfil identifica, mas não protege.
-
-### Regras das impressoras
-
-- **Status:** Ativa, Em manutenção e Indisponível alternam entre si; qualquer um pode virar Inativa. Inativa só
-  volta para Ativa. Sair de Ativa, inativar e reativar exigem motivo. Nada é excluído.
-- **Histórico:** toda alteração gera um evento em `impressora_eventos`, na mesma transação. O banco recusa
-  alterar ou apagar eventos. Correções são novas alterações.
-- **Manutenções:** as datas são as do momento do registro. Manutenção encerrada não é alterada. Abrir, concluir
-  ou cancelar pode mudar o status da impressora, se marcado.
-- **PRs:** um PR tem no máximo uma impressora (opcional). O vínculo passa pelo serviço de PRs e aparece na linha
-  do tempo. PR encerrado e impressora inativa não recebem vínculo novo; vínculos antigos permanecem.
-- **Toners:** a compatibilidade é definida **por modelo de impressora**. Desfazer desativa o vínculo. Mudanças
-  no catálogo e na compatibilidade não têm histórico de eventos. **Não há estoque** (previsto para a Etapa 05).
-- **Precisa de atenção:** em manutenção ou indisponível, com PR atrasado ou crítico em atendimento, ou com 3 ou
-  mais PRs (não cancelados) abertos nos últimos 90 dias. Inativas não entram.
-
-## Histórico de PRs
-
-Central de consulta do passado operacional, **somente leitura** e restrita à **equipe de TI** (técnicos e
-administradores). Tudo vem dos eventos registrados em `pr_eventos`; nada é deduzido do estado atual
-nem recalculado (prazos são os gravados em cada alteração).
-
-| Aba | O que faz |
-|---|---|
-| Consulta (`/historico`) | Qualquer PR, com filtros rápidos (encerrados, concluídos, cancelados, reabertos, várias atribuições), pesquisa sem acentos por número, título ou solicitante, filtros, períodos de abertura e encerramento, ordenação e paginação |
-| Detalhe (`/historico/PR-2026-0001`) | Resumo com tempos e resultado, linha do tempo completa, histórico de responsáveis (com motivos e tempo com cada um), prioridades e prazos, comentários e soluções |
-| Soluções (`/historico/solucoes`) | Pesquisa de soluções aplicadas anteriormente (inclusive as que não resolveram, nos PRs reabertos). Servem de referência: nada é aplicado automaticamente |
-| Recorrentes (`/historico/recorrentes`) | Problemas que se repetem: PRs com títulos semelhantes (60% das palavras em comum, sem acentos e palavras vazias); mesma categoria ou setor não bastam |
-| Estatísticas (`/historico/estatisticas`) | Indicadores e gráficos do período e comparação mês, trimestre ou ano (mesmo tempo decorrido) ou dois períodos livres |
-
-- **Exportação:** cada aba e cada PR exportam em **Excel** (planilhas com filtros, datas e números de verdade)
-  e **PDF** (para impressão). Limites: 10.000 linhas no Excel e 500 por tabela no PDF, com aviso.
-- **Comentários internos** aparecem só para a equipe de TI, inclusive nos arquivos exportados.
-- **Mesmas regras do Dashboard** para "concluído no período", tempo de resolução e "no prazo".
-- Trocas de responsável e mudanças de prioridade aceitam um **motivo** (opcional), mostrado no histórico.
-
-## Dashboard
-
-Os cards, alertas, atividades e técnicos levam à listagem de PRs já filtrada (ou ao PR). As atividades
-também levam ao histórico do PR, e Desempenho e Tempo por categoria têm o atalho "Análise histórica"
-(mesmo período, na aba Estatísticas do Histórico).
-Para períodos que terminam no passado, os cards de situação não abrem a listagem, porque ela mostra
-a situação de hoje.
-
-Tudo é calculado a partir dos PRs registrados no banco; nenhum número é estimado.
-
-| Área | O que mostra |
-|---|---|
-| Indicadores | PRs registrados, abertos, em andamento, pendentes, concluídos e atrasados, com comparação ao período anterior |
-| Desempenho | Primeira resposta e tempo de resolução médios, taxa de conclusão e % dentro do prazo |
-| Volume de PRs | Abertos x concluídos por dia, semana ou mês, com dica, totais e tabela |
-| Alertas de atraso | PRs atrasados agora, com os de prioridade crítica primeiro |
-| Desempenho dos técnicos | Tabela ordenável: atribuídos, concluídos, carteira, atrasados, tempo médio e % no prazo |
-| PRs por setor | Participação de cada setor, com comparação |
-| Tempo por categoria | Tempo médio de resolução de cada categoria |
-| Atividades recentes | Linha do tempo das últimas ações em todos os PRs |
-| Impressoras agora | Resumo da situação atual das impressoras (só para a equipe de TI) |
-
-O filtro de período (7, 30 ou 90 dias, este ano ou personalizado) e o agrupamento do gráfico
-ficam no endereço da página (ex.: `/dashboard?periodo=90d&agrupar=mes`), então podem ser salvos nos favoritos.
-
-### Regras dos indicadores
-
-- **Horário:** todas as datas seguem o horário de Brasília.
-- **Períodos:** "últimos N dias" vai de 00:00 de N−1 dias atrás até agora; "este ano", de 1º de janeiro até agora;
-  "personalizado" usa dias inteiros (até 731 dias, sem datas futuras).
-- **Comparação:** com o período imediatamente anterior, de mesma duração. Sem PRs antes do período,
-  aparece "Sem base de comparação" (nunca um percentual inventado).
-- **Registrados e concluídos** contam o que aconteceu *dentro* do período. **Abertos, em andamento,
-  pendentes e atrasados** mostram a situação no *fim* do período.
-- **Atrasado:** PR em atendimento (aberto, em andamento ou pendente) com o prazo vencido.
-- **Prazo (SLA) de resolução:** definido pela prioridade — Crítica 4h, Alta 8h, Média 24h, Baixa 72h
-  (valores cadastrados na tabela de prioridades).
-- **Primeira resposta:** da abertura até a primeira ação de alguém que não seja o solicitante
-  (atribuição, comentário ou mudança de status).
-- **Tempo de resolução:** da abertura até a conclusão. **Taxa de conclusão:** dos PRs abertos no período,
-  quantos já foram concluídos (cancelados não contam).
-- **Tempo corrido:** os tempos incluem noites, fins de semana e feriados. O cálculo em horário útil está
-  preparado no código e será ativado quando existir o calendário de expediente.
-- **Alertas e atividades** sempre mostram a situação atual, independente do filtro.
-
-### Modo demonstração
-
-Para ver o sistema com dados fictícios: rode `npm run db:demo`, defina `APP_DATA_MODE=demo` no `.env`
-e reinicie o `npm run dev`. Uma faixa amarela no topo indica que os dados são fictícios.
-Volte para `APP_DATA_MODE=real` para usar os dados reais.
-
-### Banco desligado
-
-Se o banco não estiver ligado, o Dashboard mostra uma orientação em vez dos números.
-Rode `npm run db:up` e recarregue a página.
+| `gestao_ti` | Seus dados |
+| `gestao_ti_demo` | Dados fictícios |
+| `gestao_ti_test` | Testes automáticos |
