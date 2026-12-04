@@ -17,6 +17,7 @@ export type HistoryTicket = {
   priorityId: number;
   requesterId: number;
   assigneeId: number | null;
+  printerId?: number | null;
   openedAt: Date;
   firstResponseAt: Date | null;
   responseDueAt: Date;
@@ -79,6 +80,8 @@ export function checkTicketHistory(
     title: (firstChange("titulo") as string | undefined) ?? ticket.title,
     description: (firstChange("descricao") as string | undefined) ?? ticket.description,
     categoryId: (idOf(firstChange("categoria")) ?? ticket.categoryId) as number,
+    // Todo vínculo com impressora passa por um evento (abertura ou edição).
+    printerId: null as number | null,
   };
 
   // Prazos da abertura = abertura + SLA da prioridade inicial.
@@ -92,14 +95,20 @@ export function checkTicketHistory(
     }
   }
 
+  const applyPrinter = (change: { de: unknown; para: unknown } | null) => {
+    if (!change) return;
+    if ((idOf(change.de) ?? null) !== state.printerId) fail("impressora anterior não confere");
+    state.printerId = idOf(change.para) ?? null;
+  };
+
   for (const [i, e] of events.entries()) {
     const where = `evento #${e.id} (${e.type})`;
     if (i > 0 && e.createdAt.getTime() < events[i - 1].createdAt.getTime()) fail(`${where} fora de ordem`);
     if (e.createdAt.getTime() < ticket.openedAt.getTime()) fail(`${where} anterior à abertura`);
 
-    // Primeira resposta: primeira ação (fora a abertura) de quem não é o solicitante.
+    // Primeira resposta: primeira ação (fora abertura e edição) de quem não é o solicitante.
     const hadFirstResponse = state.firstResponseAt !== null;
-    if (e.type !== "CRIADO" && state.firstResponseAt === null && e.actorId !== ticket.requesterId) {
+    if (e.type !== "CRIADO" && e.type !== "DADOS_ALTERADOS" && state.firstResponseAt === null && e.actorId !== ticket.requesterId) {
       state.firstResponseAt = e.createdAt;
     }
 
@@ -110,6 +119,7 @@ export function checkTicketHistory(
 
     switch (e.type) {
       case "CRIADO":
+        applyPrinter(changeOf(e.changes, "impressora"));
         break;
       case "STATUS_ALTERADO":
         if (e.fromStatus !== state.status) fail(`${where}: status anterior ${e.fromStatus} ≠ ${state.status}`);
@@ -154,7 +164,9 @@ export function checkTicketHistory(
         const title = changeOf(e.changes, "titulo");
         const description = changeOf(e.changes, "descricao");
         const category = changeOf(e.changes, "categoria");
-        if (!title && !description && !category) fail(`${where} sem alterações registradas`);
+        const printer = changeOf(e.changes, "impressora");
+        applyPrinter(printer);
+        if (!title && !description && !category && !printer) fail(`${where} sem alterações registradas`);
         if (title) {
           if (title.de !== state.title) fail(`${where}: título anterior não confere`);
           state.title = String(title.para);
@@ -180,6 +192,7 @@ export function checkTicketHistory(
   compare("responsável", state.assigneeId, ticket.assigneeId);
   compare("prioridade", state.priorityId, ticket.priorityId);
   compare("categoria", state.categoryId, ticket.categoryId);
+  compare("impressora", state.printerId, ticket.printerId ?? null);
   compare("título", state.title, ticket.title);
   compare("descrição", state.description === ticket.description, true);
   compare("prazo de resolução", fmt(state.dueAt), fmt(ticket.dueAt));

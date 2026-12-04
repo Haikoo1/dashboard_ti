@@ -153,6 +153,15 @@ export function ListFiltersBar({
             </option>
           ))}
         </Select>
+        {options.printers.length > 0 && (
+          <Select label="Impressora" value={filters.printerId} onChange={(v) => apply({ printerId: v ? Number(v) : undefined })}>
+            {options.printers.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        )}
         <DateInput label="Aberto de" value={filters.openedFrom} onChange={set("openedFrom")} />
         <DateInput label="Aberto até" value={filters.openedTo} onChange={set("openedTo")} />
       </div>

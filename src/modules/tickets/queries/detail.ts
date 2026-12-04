@@ -2,7 +2,7 @@
 // Junta o PR, o atendimento, os comentários e a linha do tempo completa,
 // com as mesmas regras de prazo do restante do sistema (domain/sla.ts).
 import type { PrismaClient } from "@/generated/prisma/client";
-import type { CommentVisibility, TicketStatus, UserRole } from "@/generated/prisma/enums";
+import type { CommentVisibility, PrinterStatus, TicketStatus, UserRole } from "@/generated/prisma/enums";
 import { isStaff } from "../domain/rules";
 import { resolutionSlaState, responseSlaState, type ResponseSlaState, type SlaState } from "../domain/sla";
 import { describeTimelineEvent, type TimelineEntry } from "../domain/timeline";
@@ -40,6 +40,8 @@ export type TicketDetail = {
   category: string;
   categoryId: number;
   priorityId: number;
+  /** Impressora vinculada, com o cadastro atual (sem dados de rede). */
+  printer: { id: number; name: string; status: PrinterStatus; location: string | null; room: string | null; sector: { name: string } } | null;
   /** Setor registrado na abertura (fato histórico, não muda com o cadastro). */
   sector: string;
   requester: { id: number; name: string; email: string; active: boolean };
@@ -93,6 +95,7 @@ export async function getTicketDetail(
       priority: { select: { name: true, color: true, level: true, responseSlaMinutes: true, resolutionSlaMinutes: true } },
       category: { select: { name: true } },
       sector: { select: { name: true } },
+      printer: { select: { id: true, name: true, status: true, location: true, room: true, sector: { select: { name: true } } } },
       requester: { select: { id: true, name: true, email: true, active: true } },
       assignee: { select: { id: true, name: true, email: true } },
     },
@@ -154,6 +157,7 @@ export async function getTicketDetail(
     categoryId: ticket.categoryId,
     priorityId: ticket.priorityId,
     sector: ticket.sector.name,
+    printer: ticket.printer,
     requester: ticket.requester,
     assignee: ticket.assignee,
     assignedAt,

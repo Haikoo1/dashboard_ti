@@ -5,10 +5,11 @@ import type { ReactNode } from "react";
 import { db } from "@/lib/db";
 import { DatabaseOffline } from "@/modules/dashboard/components/database-offline";
 import { isDatabaseReachable } from "@/modules/dashboard/queries/shared";
+import { getTicketPrinterOptions } from "@/modules/printers/queries/tickets";
 import { getCurrentUser } from "@/modules/people/current-user";
 import { NewTicketForm, type NewTicketOptions } from "./new-ticket-form";
 
-export async function NewTicketView() {
+export async function NewTicketView({ printer }: { printer?: string | string[] }) {
   if (!(await isDatabaseReachable(db))) return <DatabaseOffline />;
 
   const actor = await getCurrentUser();
@@ -22,7 +23,7 @@ export async function NewTicketView() {
     );
   }
 
-  const [requesters, categories, priorities, technicians] = await Promise.all([
+  const [requesters, categories, priorities, technicians, printers] = await Promise.all([
     db.user.findMany({
       where: { active: true, sectorId: { not: null } },
       orderBy: { name: "asc" },
@@ -39,7 +40,9 @@ export async function NewTicketView() {
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
+    getTicketPrinterOptions(db),
   ]);
+  const initialPrinterId = printers.find((p) => String(p.id) === printer)?.id;
 
   if (actor.role === "SOLICITANTE" && actor.sectorId === null) {
     return (
@@ -71,9 +74,11 @@ export async function NewTicketView() {
     categories,
     priorities,
     technicians,
+    printers,
+    initialPrinterId,
   };
-  // A chave recria o formulário quando o usuário atual muda (o estado inicial depende dele).
-  return <NewTicketForm key={actor.id} options={options} />;
+  // A chave recria o formulário quando o estado inicial muda (usuário atual ou impressora do endereço).
+  return <NewTicketForm key={`${actor.id}-${initialPrinterId ?? ""}`} options={options} />;
 }
 
 function Prerequisite({

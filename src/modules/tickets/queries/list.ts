@@ -119,6 +119,7 @@ async function buildWhere(db: Db, f: TicketListFilters, now: Date): Promise<Pris
   if (f.priorityId) and.push({ priorityId: f.priorityId });
   if (f.categoryId) and.push({ categoryId: f.categoryId });
   if (f.sectorId) and.push({ sectorId: f.sectorId });
+  if (f.printerId) and.push({ printerId: f.printerId });
   if (f.assignee === NO_ASSIGNEE) and.push({ assigneeId: null });
   else if (f.assignee) and.push({ assigneeId: f.assignee });
 
@@ -182,10 +183,11 @@ export type FilterOptions = {
   categories: { id: number; name: string }[];
   sectors: { id: number; name: string }[];
   assignees: { id: number; name: string; active: boolean }[];
+  printers: { id: number; name: string }[];
 };
 
 export async function getFilterOptions(db: Db): Promise<FilterOptions> {
-  const [priorities, categories, sectors, assignees] = await Promise.all([
+  const [priorities, categories, sectors, assignees, printers] = await Promise.all([
     db.priority.findMany({ orderBy: { level: "asc" }, select: { id: true, name: true, color: true } }),
     db.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.sector.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -195,8 +197,9 @@ export async function getFilterOptions(db: Db): Promise<FilterOptions> {
       orderBy: [{ active: "desc" }, { name: "asc" }],
       select: { id: true, name: true, active: true },
     }),
+    db.printer.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
-  return { priorities, categories, sectors, assignees };
+  return { priorities, categories, sectors, assignees, printers };
 }
 
 /** Existe algum PR cadastrado? (estado vazio da listagem) */

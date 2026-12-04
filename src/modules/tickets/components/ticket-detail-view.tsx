@@ -1,21 +1,6 @@
 // Página de detalhes de um PR: informações, atendimento, prazos, comentários
 // e linha do tempo completa. Somente leitura (as ações vêm na Entrega 6).
-import {
-  AlarmClock,
-  CircleCheck,
-  CircleX,
-  ClipboardList,
-  Flame,
-  History,
-  Mail,
-  MessageSquare,
-  SearchX,
-  Timer,
-  UserRound,
-  UserRoundSearch,
-  UserRoundCog,
-  type LucideIcon,
-} from "lucide-react";
+import { AlarmClock, CircleCheck, CircleX, ClipboardList, Flame, History, Mail, MessageSquare, SearchX, Timer, UserRound, UserRoundSearch, UserRoundCog, type LucideIcon, Printer } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { connection } from "next/server";
@@ -34,6 +19,8 @@ import { isStaff } from "../domain/rules";
 import { TIMELINE_KIND_LABEL, type TimelineEntry } from "../domain/timeline";
 import { getTicketDetail, parseTicketNumber, type TicketComment, type TicketDetail } from "../queries/detail";
 import { BackToList } from "./new-ticket-view";
+import { PrinterStatusBadge } from "@/modules/printers/components/printer-status-badge";
+import { getTicketPrinterOptions } from "@/modules/printers/queries/tickets";
 import { CommentForm, TicketActionsCard, type ActionOptions } from "./ticket-actions";
 import { PriorityTag, SlaTag, StatusBadge } from "./ticket-badges";
 
@@ -53,7 +40,7 @@ export async function TicketDetailView({ number: rawNumber, created }: { number:
     viewer,
     now,
   );
-  const options = viewer && isStaff(viewer.role) ? await loadActionOptions(viewer.id) : null;
+  const options = viewer && isStaff(viewer.role) ? await loadActionOptions(viewer.id, ticket.printer?.id) : null;
 
   return (
     <div className="space-y-5">
@@ -117,6 +104,8 @@ export async function TicketDetailView({ number: rawNumber, created }: { number:
                 categoryId: ticket.categoryId,
                 priorityId: ticket.priorityId,
                 assigneeId: ticket.assignee?.id ?? null,
+                printerId: ticket.printer?.id ?? null,
+                sectorName: ticket.sector,
                 openedAt: ticket.openedAt,
                 dueAt: ticket.dueAt,
                 responseDueAt: ticket.responseDueAt,
@@ -131,6 +120,7 @@ export async function TicketDetailView({ number: rawNumber, created }: { number:
           <Deadlines ticket={ticket} />
           <Service ticket={ticket} />
           <Requester ticket={ticket} />
+          {ticket.printer && <LinkedPrinter printer={ticket.printer} staff={viewer !== null && isStaff(viewer.role)} />}
         </aside>
       </div>
     </div>
@@ -517,9 +507,30 @@ export function Info({ label, children }: { label: string; children: ReactNode }
   );
 }
 
-/** Técnicos, categorias e prioridades ativos, para os diálogos de ação. */
-async function loadActionOptions(viewerId: number): Promise<ActionOptions> {
-  const [technicians, categories, priorities] = await Promise.all([
+/** Impressora vinculada. Solicitantes veem nome, setor e local; a equipe também o status e o cadastro. */
+function LinkedPrinter({ printer, staff }: { printer: NonNullable<TicketDetail["printer"]>; staff: boolean }) {
+  return (
+    <Card icon={<Printer className="size-4" />} title="Impressora" action={staff ? <PrinterStatusBadge status={printer.status} /> : undefined}>
+      <dl className="space-y-3 text-xs">
+        <Info label="Identificação">
+          {staff ? (
+            <Link href={`/impressoras/${printer.id}`} className="text-gold hover:underline">
+              {printer.name}
+            </Link>
+          ) : (
+            printer.name
+          )}
+        </Info>
+        <Info label="Setor">{printer.sector.name}</Info>
+        <Info label="Local">{[printer.location, printer.room].filter(Boolean).join(", ") || "Não informado"}</Info>
+      </dl>
+    </Card>
+  );
+}
+
+/** Técnicos, categorias, prioridades e impressoras, para os diálogos de ação. */
+async function loadActionOptions(viewerId: number, printerId?: number): Promise<ActionOptions> {
+  const [technicians, categories, priorities, printers] = await Promise.all([
     db.user.findMany({ where: { active: true, role: { in: ["TECNICO", "ADMIN"] } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.category.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.priority.findMany({
@@ -527,8 +538,9 @@ async function loadActionOptions(viewerId: number): Promise<ActionOptions> {
       orderBy: { level: "asc" },
       select: { id: true, name: true, color: true, level: true, responseSlaMinutes: true, resolutionSlaMinutes: true },
     }),
+    getTicketPrinterOptions(db, printerId),
   ]);
-  return { viewerId, technicians, categories, priorities };
+  return { viewerId, technicians, categories, priorities, printers };
 }
 
 function ChooseUserHint() {

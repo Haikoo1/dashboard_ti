@@ -74,6 +74,7 @@ export async function createTicket(db: Db, actorId: number, input: CreateTicketI
     if (!category?.active) throw new TicketError("DADOS_INVALIDOS", "Categoria inválida.", "categoryId");
     if (!priority?.active) throw new TicketError("DADOS_INVALIDOS", "Prioridade inválida.", "priorityId");
     const assignee = data.assigneeId ? await loadAssignee(tx, data.assigneeId) : null;
+    const printer = data.printerId ? await loadLinkablePrinter(tx, data.printerId) : null;
 
     const number = await nextTicketNumber(tx, ticketNumberYear(now));
     const deadlines = deadlinesAtOpening(now, priority);
@@ -90,6 +91,7 @@ export async function createTicket(db: Db, actorId: number, input: CreateTicketI
         requesterId: requester.id,
         assigneeId: assignee?.id ?? null,
         sectorId: requester.sectorId,
+        printerId: printer?.id ?? null,
         openedAt: now,
         firstResponseAt: respondsNow ? now : null,
         responseDueAt: deadlines.responseDueAt,
@@ -98,7 +100,10 @@ export async function createTicket(db: Db, actorId: number, input: CreateTicketI
     });
 
     await tx.ticketEvent.create({
-      data: { ticketId: ticket.id, actorId: actor.id, type: "CRIADO", toStatus: "ABERTO", createdAt: now },
+      data: {
+        ticketId: ticket.id, actorId: actor.id, type: "CRIADO", toStatus: "ABERTO", createdAt: now,
+        ...(printer && { changes: { impressora: { de: null, para: printer } } }),
+      },
     });
     if (assignee) {
       await tx.ticketEvent.create({
@@ -107,6 +112,15 @@ export async function createTicket(db: Db, actorId: number, input: CreateTicketI
     }
     return ticket;
   });
+}
+
+/** Impressora que pode receber um chamado novo: existente e não inativa. */
+async function loadLinkablePrinter(tx: Tx, id: number) {
+  const printer = await tx.printer.findUnique({ where: { id } });
+  if (!printer || printer.status === "INATIVA") {
+    throw new TicketError("DADOS_INVALIDOS", "Impressora inválida ou inativa.", "printerId");
+  }
+  return { id, nome: printer.name };
 }
 
 /** Próximo número do ano. O UPDATE trava a linha do contador até o fim da transação. */
@@ -346,13 +360,13 @@ export async function editTicket(
   opts: Options = {},
 ): Promise<Ticket> {
   const now = opts.now ?? new Date();
-  const data = parse(editTicketSchema, { title: input.title, description: input.description, categoryId: input.categoryId });
+  const data = parse(editTicketSchema, { title: input.title, description: input.description, categoryId: input.categoryId, printerId: input.printerId });
   return db.$transaction(async (tx) => {
     const actor = await loadStaffActor(tx, actorId);
     const ticket = await lockTicket(tx, input.ticketId, input.expectedUpdatedAt);
     assertOpen(ticket);
 
-    const changes: Record<string, { de: Prisma.InputJsonValue; para: Prisma.InputJsonValue }> = {};
+    const changes: Record<string, { de: Prisma.InputJsonValue | null; para: Prisma.InputJsonValue | null }> = {};
     if (data.title !== undefined && data.title !== ticket.title) changes.titulo = { de: ticket.title, para: data.title };
     if (data.description !== undefined && data.description !== ticket.description) {
       changes.descricao = { de: ticket.description, para: data.description };
@@ -365,6 +379,14 @@ export async function editTicket(
       if (!to?.active) throw new TicketError("DADOS_INVALIDOS", "Categoria inválida.");
       changes.categoria = { de: { id: from.id, nome: from.name }, para: { id: to.id, nome: to.name } };
     }
+    // O vínculo atual é mantido mesmo que a impressora tenha sido inativada depois.
+    if (data.printerId !== undefined && data.printerId !== ticket.printerId) {
+      const from = ticket.printerId === null ? null : await tx.printer.findUniqueOrThrow({ where: { id: ticket.printerId } });
+      changes.impressora = {
+        de: from && { id: from.id, nome: from.name },
+        para: data.printerId === null ? null : await loadLinkablePrinter(tx, data.printerId),
+      };
+    }
     if (Object.keys(changes).length === 0) throw new TicketError("SEM_ALTERACAO", "Nenhuma informação foi alterada.");
 
     const updated = await tx.ticket.update({
@@ -373,6 +395,7 @@ export async function editTicket(
         ...(changes.titulo && { title: data.title }),
         ...(changes.descricao && { description: data.description }),
         ...(changes.categoria && { categoryId: data.categoryId }),
+        ...(changes.impressora && { printerId: data.printerId }),
       },
     });
     await tx.ticketEvent.create({

@@ -25,7 +25,7 @@ export type TimelineEventInput = {
   toResponseDueAt: Date | null;
   detail: string | null;
   notes: string | null;
-  /** DADOS_ALTERADOS: { titulo|descricao|categoria: { de, para } } (JSON gravado no evento). */
+  /** DADOS_ALTERADOS: { titulo|descricao|categoria|impressora: { de, para } }; CRIADO: só impressora (JSON gravado no evento). */
   changes: unknown;
   commentId: number | null;
 };
@@ -75,7 +75,7 @@ export function describeTimelineEvent(e: TimelineEventInput): TimelineEntry {
 
   switch (e.type) {
     case "CRIADO":
-      return { ...base, kind: "aberto", action: "abriu o PR" };
+      return { ...base, kind: "aberto", action: "abriu o PR", changes: describeDataChanges(e.changes) };
 
     case "ATRIBUIDO": {
       if (e.toAssigneeId === null) {
@@ -161,6 +161,7 @@ function describeDataChanges(raw: unknown): TimelineChange[] {
   const out: TimelineChange[] = [];
   if (changes.titulo) out.push({ label: "Título", from: text(changes.titulo.de), to: text(changes.titulo.para) });
   if (changes.categoria) out.push({ label: "Categoria", from: name(changes.categoria.de), to: name(changes.categoria.para) });
+  if (changes.impressora) out.push({ label: "Impressora", from: name(changes.impressora.de), to: name(changes.impressora.para) });
   if (changes.descricao) {
     out.push({ label: "Descrição", from: text(changes.descricao.de), to: text(changes.descricao.para), long: true });
   }

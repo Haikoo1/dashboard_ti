@@ -1,7 +1,8 @@
 # Sistema de Gestão de TI
 
 Sistema de gerenciamento do departamento de TI, para uso local (sem login).
-Módulos concluídos: **Dashboard** (Etapa 01), **Gerenciamento de PRs** (Etapa 02) e **Histórico de PRs** (Etapa 03).
+Módulos concluídos: **Dashboard** (Etapa 01), **Gerenciamento de PRs** (Etapa 02), **Histórico de PRs** (Etapa 03)
+e **Gerenciamento de Impressoras** (Etapa 04).
 Os demais itens do menu aparecem como "Em breve".
 
 ## Tecnologias
@@ -61,7 +62,7 @@ Acesse http://localhost:3000.
 | `npm run db:migrate` | Aplica alterações da estrutura do banco (real) |
 | `npm run db:seed` | Cadastra a configuração inicial (prioridades com SLA e categorias) no banco real |
 | `npm run db:demo` | Recria o banco de **demonstração** com dados fictícios |
-| `npm run db:check` | Confere a integridade dos bancos real e de demonstração (somente leitura): reconstrói cada PR a partir do histórico e compara com o gravado |
+| `npm run db:check` | Confere a integridade dos bancos real e de demonstração (somente leitura): reconstrói cada PR e cada impressora (com manutenções) a partir do histórico e compara com o gravado |
 | `npm run db:studio` | Abre um visualizador do banco no navegador |
 
 ## Bancos de dados
@@ -100,8 +101,8 @@ PR = Pedido de Requisição (chamado). Numeração `PR-AAAA-NNNN`, reiniciada a 
 
 | Tela | O que faz |
 |---|---|
-| Listagem (`/prs`) | Pesquisa por número, título ou solicitante; filtros por status, situação (atrasado, próximo do vencimento, crítico), prioridade, categoria, responsável, setor e período; ordenação e paginação. Os filtros ficam no endereço |
-| Novo PR (`/prs/novo`) | Abertura com prévia dos prazos. Solicitantes abrem só em seu nome |
+| Listagem (`/prs`) | Pesquisa por número, título ou solicitante; filtros por status, situação (atrasado, próximo do vencimento, crítico), prioridade, categoria, responsável, setor, impressora e período; ordenação e paginação. Os filtros ficam no endereço |
+| Novo PR (`/prs/novo`) | Abertura com prévia dos prazos e impressora opcional. Solicitantes abrem só em seu nome |
 | Detalhes (`/prs/PR-2026-0001`) | Informações, solicitante, atendimento, prazos (SLA), comentários e linha do tempo completa |
 
 **Ações** (na página de detalhes, só para técnicos e administradores): iniciar/retomar atendimento,
@@ -130,6 +131,41 @@ título, descrição e categoria. Solicitantes comentam nos próprios PRs.
 Toda ação gera um evento em `pr_eventos`, gravado na mesma transação da alteração (ou tudo é gravado,
 ou nada é). É com esse histórico que o Dashboard reconstrói a situação de cada PR em qualquer data.
 `npm run db:check` confere que o histórico reconstruído é igual ao que está gravado.
+
+## Gerenciamento de Impressoras
+
+| Tela | O que faz |
+|---|---|
+| Visão geral (`/impressoras`) | Contagem por situação, impressoras com chamados, quem precisa de atenção (com o motivo) e distribuição por setor, fabricante e modelo |
+| Equipamentos (`/impressoras/lista`) | Pesquisa, filtros por setor, fabricante, modelo e status, ordenação e paginação |
+| Nova / editar | Identificação, localização e rede. IP e MAC repetidos geram aviso; número de série e patrimônio não se repetem |
+| Detalhes (`/impressoras/1`) | Abas Resumo, Suprimentos (toners compatíveis), Chamados (PRs vinculados), Manutenções e Histórico |
+| Catálogo (`/impressoras/catalogo`) | Fabricantes, modelos de impressora, modelos de toner e compatibilidade |
+
+### Quem pode fazer o quê
+
+| Perfil | Permissões |
+|---|---|
+| Administrador | Cadastro e identificação, catálogo, toners e compatibilidade, inativar e reativar, e tudo do técnico |
+| Técnico | Status, localização, rede e manutenções; consulta o restante |
+| Solicitante | Não acessa o módulo. Só escolhe a impressora ao abrir um PR (vê identificação, setor e local, sem dados de rede) |
+
+Vale a mesma **limitação de segurança** do sistema: sem autenticação, o perfil identifica, mas não protege.
+
+### Regras das impressoras
+
+- **Status:** Ativa, Em manutenção e Indisponível alternam entre si; qualquer um pode virar Inativa. Inativa só
+  volta para Ativa. Sair de Ativa, inativar e reativar exigem motivo. Nada é excluído.
+- **Histórico:** toda alteração gera um evento em `impressora_eventos`, na mesma transação. O banco recusa
+  alterar ou apagar eventos. Correções são novas alterações.
+- **Manutenções:** as datas são as do momento do registro. Manutenção encerrada não é alterada. Abrir, concluir
+  ou cancelar pode mudar o status da impressora, se marcado.
+- **PRs:** um PR tem no máximo uma impressora (opcional). O vínculo passa pelo serviço de PRs e aparece na linha
+  do tempo. PR encerrado e impressora inativa não recebem vínculo novo; vínculos antigos permanecem.
+- **Toners:** a compatibilidade é definida **por modelo de impressora**. Desfazer desativa o vínculo. Mudanças
+  no catálogo e na compatibilidade não têm histórico de eventos. **Não há estoque** (previsto para a Etapa 05).
+- **Precisa de atenção:** em manutenção ou indisponível, com PR atrasado ou crítico em atendimento, ou com 3 ou
+  mais PRs (não cancelados) abertos nos últimos 90 dias. Inativas não entram.
 
 ## Histórico de PRs
 
@@ -171,6 +207,7 @@ Tudo é calculado a partir dos PRs registrados no banco; nenhum número é estim
 | PRs por setor | Participação de cada setor, com comparação |
 | Tempo por categoria | Tempo médio de resolução de cada categoria |
 | Atividades recentes | Linha do tempo das últimas ações em todos os PRs |
+| Impressoras agora | Resumo da situação atual das impressoras (só para a equipe de TI) |
 
 O filtro de período (7, 30 ou 90 dias, este ano ou personalizado) e o agrupamento do gráfico
 ficam no endereço da página (ex.: `/dashboard?periodo=90d&agrupar=mes`), então podem ser salvos nos favoritos.

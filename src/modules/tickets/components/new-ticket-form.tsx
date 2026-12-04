@@ -7,9 +7,12 @@
 import { ClipboardList, Hash, Info, LoaderCircle, Tags, UserRoundCog } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState, type ReactNode } from "react";
+import { keepFieldsOnError } from "@/components/ui/form-dialog";
 import type { UserRole } from "@/generated/prisma/enums";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatDuration } from "@/modules/dashboard/domain/format";
+import { TicketPrinterSelect } from "@/modules/printers/components/ticket-printer-select";
+import type { TicketPrinterOption } from "@/modules/printers/queries/tickets";
 import { createTicketAction } from "../actions";
 import { LIMITS } from "../domain/rules";
 import { deadlinesAtOpening } from "../domain/sla";
@@ -20,6 +23,9 @@ export type NewTicketOptions = {
   categories: { id: number; name: string }[];
   priorities: { id: number; name: string; color: string; level: number; responseSlaMinutes: number; resolutionSlaMinutes: number }[];
   technicians: { id: number; name: string }[];
+  printers: TicketPrinterOption[];
+  /** Vinda do botão "Abrir PR" na página da impressora. */
+  initialPrinterId?: number;
 };
 
 const input =
@@ -34,6 +40,7 @@ export function NewTicketForm({ options }: { options: NewTicketOptions }) {
   const [requesterId, setRequesterId] = useState(values?.requesterId ?? (isRequester ? String(options.actor.id) : ""));
   const [priorityId, setPriorityId] = useState(values?.priorityId ?? "");
   const [assigneeId, setAssigneeId] = useState(values?.assigneeId ?? "");
+  const [printerId, setPrinterId] = useState(values?.printerId ?? String(options.initialPrinterId ?? ""));
   const [titleLength, setTitleLength] = useState(values?.title?.length ?? 0);
 
   // Valores devolvidos após um erro voltam a valer nos campos controlados.
@@ -44,6 +51,7 @@ export function NewTicketForm({ options }: { options: NewTicketOptions }) {
       setRequesterId(values.requesterId ?? requesterId);
       setPriorityId(values.priorityId ?? "");
       setAssigneeId(values.assigneeId ?? "");
+      setPrinterId(values.printerId ?? "");
     }
   }
 
@@ -51,7 +59,7 @@ export function NewTicketForm({ options }: { options: NewTicketOptions }) {
   const priority = options.priorities.find((p) => String(p.id) === priorityId);
 
   return (
-    <form action={formAction} className="space-y-5" noValidate={false}>
+    <form action={formAction} onReset={keepFieldsOnError(state)} className="space-y-5" noValidate={false}>
       {/* Identificação */}
       <Section icon={<ClipboardList className="size-4" />} title="Identificação da solicitação">
         <div className="grid gap-4 sm:grid-cols-[1fr_14rem]">
@@ -115,6 +123,9 @@ export function NewTicketForm({ options }: { options: NewTicketOptions }) {
             <div className={cn(input, requester ? "text-text" : "text-faint")}>{requester?.sectorName ?? "—"}</div>
           </Field>
         </div>
+        <Field label="Impressora" invalid={errorField === "printerId"} hint="Opcional: escolha quando o chamado for sobre uma impressora.">
+          <TicketPrinterSelect options={options.printers} sectorName={requester?.sectorName} value={printerId} onChange={(e) => setPrinterId(e.target.value)} className={input} />
+        </Field>
       </Section>
 
       {/* Classificação */}

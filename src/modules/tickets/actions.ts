@@ -46,6 +46,7 @@ export async function createTicketAction(_prev: Result | null, form: FormData): 
       categoryId: values.categoryId as never,
       priorityId: values.priorityId as never,
       assigneeId: values.assigneeId ? (values.assigneeId as never) : null,
+      printerId: values.printerId ? (values.printerId as never) : null,
     });
     number = ticket.number;
   } catch (e) {
@@ -128,6 +129,8 @@ export async function editTicketAction(_prev: Result | null, form: FormData): Pr
       title: v.title ?? "",
       description: v.description ?? "",
       categoryId: v.categoryId as never,
+      // Campo ausente não mexe no vínculo; vazio remove.
+      printerId: v.printerId === undefined ? undefined : v.printerId ? Number(v.printerId) : null,
       expectedUpdatedAt: expected(v),
     });
     return "Informações do PR atualizadas.";

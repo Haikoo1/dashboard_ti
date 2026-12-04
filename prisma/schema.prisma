@@ -77,6 +77,8 @@ model Sector {
   users   User[]
   tickets Ticket[]
 
+  printers Printer[]
+
   @@map("setores")
 }
 
@@ -98,6 +100,10 @@ model User {
   events             TicketEvent[]   @relation("EventActor")
   eventsFromAssignee TicketEvent[]   @relation("EventFromAssignee")
   eventsToAssignee   TicketEvent[]   @relation("EventToAssignee")
+
+  responsiblePrinters Printer[]
+  printerEvents       PrinterEvent[]
+  maintenances        Maintenance[]
 
   @@index([sectorId])
   @@index([role, active])
@@ -175,6 +181,11 @@ model Ticket {
   comments  TicketComment[]
   events    TicketEvent[]
 
+  /// Impressora relacionada (opcional). Só o ticket-service grava.
+  printerId Int?     @map("impressora_id")
+  printer   Printer? @relation(fields: [printerId], references: [id], onDelete: Restrict)
+
+  @@index([printerId])
   @@index([status])
   @@index([openedAt])
   @@index([closedAt])
@@ -261,4 +272,247 @@ model TicketCounter {
   last Int @map("ultimo")
 
   @@map("contador_prs")
+}
+
+// ---------------------------------------------------------------------------
+// Impressoras (Etapa 04)
+// Unicidades sem diferenciar maiúsculas e CHECKs estão escritos na migração.
+// ---------------------------------------------------------------------------
+
+enum PrinterStatus {
+  ATIVA
+  INATIVA // desativação lógica: nunca se exclui
+  MANUTENCAO
+  INDISPONIVEL
+
+  @@map("status_impressora")
+}
+
+enum PrinterKind {
+  IMPRESSORA
+  MULTIFUNCIONAL
+  ETIQUETAS
+  PLOTTER
+  OUTRO
+
+  @@map("tipo_impressora")
+}
+
+enum PrintTechnology {
+  LASER
+  LED
+  JATO_DE_TINTA
+  TERMICA
+  MATRICIAL
+  OUTRA
+
+  @@map("tecnologia_impressao")
+}
+
+enum PrinterConnection {
+  REDE
+  USB
+  OUTRA
+
+  @@map("conexao_impressora")
+}
+
+enum PrinterEventType {
+  CADASTRO
+  DADOS_ALTERADOS
+  MOVIMENTACAO
+  REDE_ALTERADA
+  STATUS_ALTERADO
+  MANUTENCAO_ABERTA
+  MANUTENCAO_ATUALIZADA
+  MANUTENCAO_CONCLUIDA
+  MANUTENCAO_CANCELADA
+
+  @@map("tipo_evento_impressora")
+}
+
+enum MaintenanceType {
+  PREVENTIVA
+  CORRETIVA
+  LIMPEZA
+  TROCA_DE_PECAS
+  CONFIGURACAO
+  CONEXAO
+  IMPRESSAO
+  OUTRO
+
+  @@map("tipo_manutencao")
+}
+
+enum MaintenanceStatus {
+  ABERTA
+  EM_ANDAMENTO
+  CONCLUIDA
+  CANCELADA
+
+  @@map("status_manutencao")
+}
+
+enum TonerColor {
+  PRETO
+  CIANO
+  MAGENTA
+  AMARELO
+  TRICOLOR
+  OUTRA
+
+  @@map("cor_toner")
+}
+
+model Manufacturer {
+  id        Int      @id @default(autoincrement())
+  name      String   @map("nome") @db.VarChar(100)
+  active    Boolean  @default(true) @map("ativo")
+  createdAt DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  printerModels PrinterModel[]
+  tonerModels   TonerModel[]
+
+  @@map("fabricantes")
+}
+
+model PrinterModel {
+  id             Int              @id @default(autoincrement())
+  manufacturerId Int              @map("fabricante_id")
+  name           String           @map("nome") @db.VarChar(100)
+  kind           PrinterKind?     @map("tipo")
+  technology     PrintTechnology? @map("tecnologia")
+  color          Boolean?         @map("colorida")
+  features       String?          @map("caracteristicas") @db.Text
+  active         Boolean          @default(true) @map("ativo")
+  createdAt      DateTime         @default(now()) @map("criado_em") @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  manufacturer Manufacturer         @relation(fields: [manufacturerId], references: [id], onDelete: Restrict)
+  printers     Printer[]
+  toners       TonerCompatibility[]
+
+  @@index([manufacturerId])
+  @@map("modelos_impressora")
+}
+
+model Printer {
+  id            Int                @id @default(autoincrement())
+  name          String             @map("identificacao") @db.VarChar(100)
+  modelId       Int                @map("modelo_id")
+  serialNumber  String?            @unique @map("numero_serie") @db.VarChar(100)
+  assetTag      String?            @unique @map("patrimonio") @db.VarChar(50)
+  sectorId      Int                @map("setor_id")
+  location      String?            @map("localizacao") @db.VarChar(150)
+  room          String?            @map("sala") @db.VarChar(100)
+  responsibleId Int?               @map("responsavel_id")
+  ipAddress     String?            @map("endereco_ip") @db.VarChar(45)
+  hostname      String?            @db.VarChar(253)
+  macAddress    String?            @map("endereco_mac") @db.VarChar(17)
+  connection    PrinterConnection? @map("conexao")
+  port          String?            @map("protocolo_porta") @db.VarChar(100)
+  technicalInfo String?            @map("informacoes_tecnicas") @db.Text
+  notes         String?            @map("observacoes") @db.Text
+  status        PrinterStatus      @default(ATIVA)
+  createdAt     DateTime           @default(now()) @map("criado_em") @db.Timestamptz(3)
+  updatedAt     DateTime           @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  model        PrinterModel   @relation(fields: [modelId], references: [id], onDelete: Restrict)
+  sector       Sector         @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  responsible  User?          @relation(fields: [responsibleId], references: [id], onDelete: Restrict)
+  events       PrinterEvent[]
+  maintenances Maintenance[]
+  tickets      Ticket[]
+
+  @@index([modelId])
+  @@index([sectorId])
+  @@index([status])
+  @@index([responsibleId])
+  @@map("impressoras")
+}
+
+/// Histórico da impressora: só inserção (gatilho no banco recusa UPDATE e DELETE).
+model PrinterEvent {
+  id            Int              @id @default(autoincrement())
+  printerId     Int              @map("impressora_id")
+  actorId       Int              @map("usuario_id")
+  type          PrinterEventType @map("tipo")
+  createdAt     DateTime         @default(now()) @map("criado_em") @db.Timestamptz(3)
+  fromStatus    PrinterStatus?   @map("status_anterior")
+  toStatus      PrinterStatus?   @map("status_novo")
+  changes       Json?            @map("alteracoes")
+  reason        String?          @map("motivo") @db.Text
+  maintenanceId Int?             @map("manutencao_id")
+
+  printer     Printer      @relation(fields: [printerId], references: [id], onDelete: Restrict)
+  actor       User         @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  maintenance Maintenance? @relation(fields: [maintenanceId], references: [id], onDelete: Restrict)
+
+  @@index([printerId, createdAt])
+  @@index([type, createdAt])
+  @@index([actorId])
+  @@index([maintenanceId])
+  @@map("impressora_eventos")
+}
+
+model Maintenance {
+  id           Int               @id @default(autoincrement())
+  printerId    Int               @map("impressora_id")
+  type         MaintenanceType   @map("tipo")
+  status       MaintenanceStatus @default(ABERTA)
+  problem      String            @map("problema") @db.Text
+  diagnosis    String?           @map("diagnostico") @db.Text
+  solution     String?           @map("solucao") @db.Text
+  technicianId Int               @map("tecnico_id")
+  openedAt     DateTime          @default(now()) @map("aberta_em") @db.Timestamptz(3)
+  closedAt     DateTime?         @map("encerrada_em") @db.Timestamptz(3)
+  notes        String?           @map("observacoes") @db.Text
+  createdAt    DateTime          @default(now()) @map("criado_em") @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  printer    Printer        @relation(fields: [printerId], references: [id], onDelete: Restrict)
+  technician User           @relation(fields: [technicianId], references: [id], onDelete: Restrict)
+  events     PrinterEvent[]
+
+  @@index([printerId, openedAt])
+  @@index([status])
+  @@index([technicianId])
+  @@map("manutencoes")
+}
+
+model TonerModel {
+  id             Int        @id @default(autoincrement())
+  manufacturerId Int        @map("fabricante_id")
+  code           String     @map("codigo") @db.VarChar(60)
+  description    String?    @map("descricao") @db.VarChar(200)
+  color          TonerColor @map("cor")
+  yieldPages     Int?       @map("rendimento_paginas")
+  active         Boolean    @default(true) @map("ativo")
+  createdAt      DateTime   @default(now()) @map("criado_em") @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  manufacturer Manufacturer         @relation(fields: [manufacturerId], references: [id], onDelete: Restrict)
+  printers     TonerCompatibility[]
+
+  @@index([manufacturerId])
+  @@map("modelos_toner")
+}
+
+/// Compatibilidade por modelo de impressora. Desfazer = desativar, nunca excluir.
+model TonerCompatibility {
+  id             Int      @id @default(autoincrement())
+  printerModelId Int      @map("modelo_impressora_id")
+  tonerModelId   Int      @map("modelo_toner_id")
+  notes          String?  @map("observacao") @db.VarChar(300)
+  active         Boolean  @default(true) @map("ativo")
+  createdAt      DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  printerModel PrinterModel @relation(fields: [printerModelId], references: [id], onDelete: Restrict)
+  tonerModel   TonerModel   @relation(fields: [tonerModelId], references: [id], onDelete: Restrict)
+
+  @@unique([printerModelId, tonerModelId])
+  @@index([tonerModelId])
+  @@map("compatibilidade_toner")
 }

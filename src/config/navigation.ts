@@ -40,7 +40,7 @@ export const NAVIGATION: NavGroup[] = [
     label: "Inventário",
     items: [
       { label: "Estoque", href: "/estoque", icon: Package, available: false },
-      { label: "Impressoras", href: "/impressoras", icon: Printer, available: false },
+      { label: "Impressoras", href: "/impressoras", icon: Printer, available: true },
       { label: "Ativos", href: "/ativos", icon: MonitorSmartphone, available: false },
     ],
   },

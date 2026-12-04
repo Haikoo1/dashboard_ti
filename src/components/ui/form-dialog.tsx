@@ -4,13 +4,23 @@
 // Usa o <dialog> nativo do navegador (foco preso, Esc fecha, fundo escurecido).
 // Fecha sozinha quando a ação termina com sucesso e avisa o componente pai.
 import { X } from "lucide-react";
-import { useActionState, useEffect, useRef, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export type ActionResult = { ok: boolean; message: string; field?: string; values?: Record<string, string> };
 
 /** Estado do formulário entregue aos campos: campo com erro e valores enviados (após erro). */
 export type FormState = { errorField?: string; values?: Record<string, string> };
+
+/**
+ * O React limpa o formulário ao terminar a ação, mesmo quando ela falha: listas e
+ * opções voltariam ao valor inicial. Em caso de erro, a limpeza é cancelada.
+ */
+export function keepFieldsOnError(result: { ok: boolean } | null) {
+  return (e: FormEvent<HTMLFormElement>) => {
+    if (result && !result.ok) e.preventDefault();
+  };
+}
 
 type Props = {
   title: string;
@@ -54,7 +64,7 @@ export function FormDialog({ title, description, trigger, action, submitLabel, o
         aria-labelledby={`${title}-titulo`}
         className="m-auto w-[min(100%-2rem,32rem)] rounded-2xl border border-border-strong bg-surface p-0 text-text shadow-2xl shadow-black/60 backdrop:bg-black/60 backdrop:backdrop-blur-sm"
       >
-        <form action={formAction} className="flex flex-col">
+        <form action={formAction} onReset={keepFieldsOnError(state)} className="flex flex-col">
           <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
             <div>
               <h2 id={`${title}-titulo`} className="text-base font-semibold">

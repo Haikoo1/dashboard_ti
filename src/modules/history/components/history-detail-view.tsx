@@ -196,6 +196,7 @@ function SummaryTab({ history }: { history: TicketHistory }) {
                 <PriorityTag priority={priorities.original} />
               </Info>
               <Info label="Prazo original de resolução">{formatDateTime(priorities.originalDueAt)}</Info>
+              <Info label="Impressora">{detail.printer?.name ?? <span className="text-faint">Nenhuma</span>}</Info>
             </dl>
           </Card>
         </div>

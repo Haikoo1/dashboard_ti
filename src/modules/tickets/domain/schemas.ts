@@ -22,6 +22,7 @@ export const createTicketSchema = z.object({
   categoryId: id,
   priorityId: id,
   assigneeId: id.nullish(),
+  printerId: id.nullish(),
 });
 export type CreateTicketInput = z.input<typeof createTicketSchema>;
 
@@ -35,5 +36,7 @@ export const editTicketSchema = z.object({
   title: text("o título", LIMITS.titleMin, LIMITS.titleMax).optional(),
   description: text("a descrição", LIMITS.descriptionMin, LIMITS.descriptionMax).optional(),
   categoryId: id.optional(),
+  /** Omitido = não muda; nulo = remove o vínculo. */
+  printerId: id.nullable().optional(),
 });
 export type EditTicketInput = z.input<typeof editTicketSchema>;

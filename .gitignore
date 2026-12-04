@@ -46,3 +46,6 @@ next-env.d.ts
 
 # dados do banco local de desenvolvimento
 /.pgdata/
+
+# backups do banco (feitos antes de migrações)
+/backups/

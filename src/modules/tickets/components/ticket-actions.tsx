@@ -31,6 +31,8 @@ import {
   reopenTicketAction,
   startTicketAction,
 } from "../actions";
+import { TicketPrinterSelect } from "@/modules/printers/components/ticket-printer-select";
+import type { TicketPrinterOption } from "@/modules/printers/queries/tickets";
 import type { TicketActions } from "../domain/available-actions";
 import { LIMITS } from "../domain/rules";
 import { deadlinesOnPriorityChange } from "../domain/sla";
@@ -45,6 +47,8 @@ export type ActionTicket = {
   categoryId: number;
   priorityId: number;
   assigneeId: number | null;
+  printerId: number | null;
+  sectorName: string;
   openedAt: Date;
   dueAt: Date;
   responseDueAt: Date;
@@ -53,6 +57,7 @@ export type ActionTicket = {
 
 export type ActionOptions = {
   viewerId: number;
+  printers: TicketPrinterOption[];
   technicians: { id: number; name: string }[];
   categories: { id: number; name: string }[];
   priorities: { id: number; name: string; color: string; level: number; responseSlaMinutes: number; resolutionSlaMinutes: number }[];
@@ -486,6 +491,9 @@ function EditDialog({ ticket, onSuccess, options }: DialogProps & { options: Act
                 </option>
               ))}
             </select>
+          </Field>
+          <Field label="Impressora" invalid={errorField === "printerId"}>
+            <TicketPrinterSelect options={options.printers} sectorName={ticket.sectorName} defaultValue={values?.printerId ?? String(ticket.printerId ?? "")} className={inputClass} />
           </Field>
           <Hint>O setor do solicitante é um registro da abertura e não pode ser editado.</Hint>
         </Fragment>

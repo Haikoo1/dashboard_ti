@@ -16,6 +16,7 @@
 // Uso: npm run db:demo   (recria o banco de demonstração por completo)
 import "dotenv/config";
 import { createPrismaClient } from "../src/lib/db";
+import { seedDemoMaintenances, seedDemoPrinters, seedDemoTicketPrinters, seedDemoToners } from "./seed-demo-printers";
 import type { Prisma } from "../src/generated/prisma/client";
 import { TicketEventType, TicketStatus, UserRole } from "../src/generated/prisma/enums";
 import { deadlinesAtOpening, deadlinesOnPriorityChange } from "../src/modules/tickets/domain/sla";
@@ -288,7 +289,7 @@ async function main() {
 
     console.log(`→ Limpando dados operacionais de "${dbName}"...`);
     await db.$executeRawUnsafe(
-      'TRUNCATE TABLE "pr_eventos", "pr_comentarios", "prs", "usuarios", "setores" RESTART IDENTITY',
+      'TRUNCATE TABLE "compatibilidade_toner", "modelos_toner", "impressora_eventos", "manutencoes", "impressoras", "modelos_impressora", "fabricantes", "pr_eventos", "pr_comentarios", "prs", "usuarios", "setores" RESTART IDENTITY',
     );
 
     // --- Setores e usuários ------------------------------------------------
@@ -557,6 +558,11 @@ async function main() {
         );
       }
     }, { timeout: 120_000 });
+
+    console.log(`→ Cadastrando ${await seedDemoPrinters(db)} impressoras fictícias...`);
+    console.log(`→ Cadastrando ${await seedDemoToners(db)} toners fictícios...`);
+    console.log(`→ Registrando ${await seedDemoMaintenances(db)} manutenções fictícias...`);
+    console.log(`→ Vinculando impressoras a ${await seedDemoTicketPrinters(db)} PRs fictícios...`);
 
     const byStatus = await db.ticket.groupBy({ by: ["status"], _count: true });
     console.log("✔ Demonstração pronta. PRs por status:");

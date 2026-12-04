@@ -5,6 +5,7 @@
 // Uso: npm run db:check   (o banco precisa estar ligado: npm run db:up)
 import "dotenv/config";
 import { createPrismaClient } from "../src/lib/db";
+import { checkPrinterIntegrity } from "../src/modules/printers/queries/integrity";
 import { checkIntegrity } from "../src/modules/tickets/queries/integrity";
 
 const TARGETS = [
@@ -28,19 +29,22 @@ async function main() {
         db.category.count(),
       ]);
       const report = await checkIntegrity(db, new Date());
-      const ok = report.ticketProblems.length === 0 && report.generalProblems.length === 0;
+      const printers = await checkPrinterIntegrity(db);
+      const ok = report.ticketProblems.length === 0 && report.generalProblems.length === 0 && printers.problems.length === 0;
       failed ||= !ok;
 
       console.log(`\n${ok ? "✔" : "✖"} Banco ${target.label}`);
       console.log(`  Cadastros: ${users} usuários, ${sectors} setores, ${priorities} prioridades, ${categories} categorias`);
       console.log(`  PRs: ${report.tickets} · eventos: ${report.events} · comentários: ${report.comments}`);
+      console.log(`  Impressoras: ${printers.printers} · eventos: ${printers.events} · manutenções: ${printers.maintenances}`);
+      for (const p of printers.problems.slice(0, 20)) console.log(`  ✖ ${p.name}: ${p.problems.join("; ")}`);
       for (const p of report.generalProblems) console.log(`  ✖ ${p}`);
       for (const t of report.ticketProblems.slice(0, 20)) {
         console.log(`  ✖ ${t.number}`);
         for (const p of t.problems) console.log(`      - ${p}`);
       }
       if (report.ticketProblems.length > 20) console.log(`  … e mais ${report.ticketProblems.length - 20} PRs com problemas.`);
-      if (ok) console.log("  Histórico íntegro: todos os PRs reconstruídos a partir dos eventos conferem com o gravado.");
+      if (ok) console.log("  Histórico íntegro: PRs e impressoras reconstruídos a partir dos eventos conferem com o gravado.");
     } finally {
       await db.$disconnect();
     }

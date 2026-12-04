@@ -40,6 +40,7 @@ export type TicketListFilters = {
   categoryId?: number;
   assignee?: number | typeof NO_ASSIGNEE;
   sectorId?: number;
+  printerId?: number;
   situation?: Situation;
   /** Período de abertura (dias inteiros, horário de Brasília). */
   openedFrom?: string;
@@ -63,6 +64,7 @@ export const PARAM = {
   categoryId: "categoria",
   assignee: "responsavel",
   sectorId: "setor",
+  printerId: "impressora",
   situation: "situacao",
   openedFrom: "aberto_de",
   openedTo: "aberto_ate",
@@ -85,6 +87,7 @@ const FIELDS = {
   categoryId: id,
   assignee: z.union([z.literal(NO_ASSIGNEE), id]),
   sectorId: id,
+  printerId: id,
   situation: z.enum(SITUATIONS),
   openedFrom: isoDate,
   openedTo: isoDate,
