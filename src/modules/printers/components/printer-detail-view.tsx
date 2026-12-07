@@ -16,6 +16,7 @@ import { getPrinterDetail, parsePrinterId, type PrinterDetail } from "../queries
 import { getPrinterHistory } from "../queries/history";
 import { getTechnicians, listMaintenances } from "../queries/maintenance";
 import { getPrinterTickets } from "../queries/tickets";
+import { PrinterKnowledge } from "@/modules/knowledge/components/equipment-knowledge";
 import { PrinterHistory } from "./printer-history";
 import { PrinterSupplies } from "./printer-supplies";
 import { PrinterInstallations } from "@/modules/supplies/components/printer-installations";
@@ -119,7 +120,12 @@ export async function PrinterDetailView({ id: raw, searchParams }: { id: string;
         ))}
       </nav>
 
-      {tab === "resumo" && <Sections printer={printer} />}
+      {tab === "resumo" && (
+        <>
+          <Sections printer={printer} />
+          <PrinterKnowledge viewer={access.viewer} printer={printer} />
+        </>
+      )}
       {tab === "suprimentos" && (
         <>
           <PrinterInstallations printer={printer} items={installations} consumption={consumption} canVoid={canRegisterSupplies(access.viewer.role)} saved={searchParams.instalado === "1"} />

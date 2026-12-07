@@ -20,6 +20,7 @@ import { TIMELINE_KIND_LABEL, type TimelineEntry } from "../domain/timeline";
 import { getTicketDetail, parseTicketNumber, type TicketComment, type TicketDetail } from "../queries/detail";
 import { BackToList } from "./new-ticket-view";
 import { TicketSupplies } from "@/modules/supplies/components/ticket-supplies";
+import { TicketKnowledge } from "@/modules/knowledge/components/ticket-knowledge";
 import { PrinterStatusBadge } from "@/modules/printers/components/printer-status-badge";
 import { getTicketPrinterOptions } from "@/modules/printers/queries/tickets";
 import { CommentForm, TicketActionsCard, type ActionOptions } from "./ticket-actions";
@@ -90,6 +91,7 @@ export async function TicketDetailView({ number: rawNumber, created }: { number:
             <p className="text-sm leading-relaxed whitespace-pre-wrap text-text">{ticket.description}</p>
           </Card>
           <TicketSupplies number={ticket.number} viewer={viewer} />
+          <TicketKnowledge ticket={{ id: ticket.id, number: ticket.number, title: ticket.title, status: ticket.status }} viewer={viewer} />
           <Comments ticket={ticket} now={now} actions={actions} hasViewer={viewer !== null} />
           <Timeline entries={ticket.timeline} now={now} />
         </div>

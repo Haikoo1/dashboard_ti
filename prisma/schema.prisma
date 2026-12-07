@@ -115,6 +115,13 @@ model User {
   installationsVoided       SupplyInstallation[] @relation("InstallationVoider")
   supplyEvents              SupplyEvent[]
 
+  kbArticles    KbArticle[]
+  kbVersions    KbArticleVersion[]
+  kbSuggestions KbSuggestion[]     @relation("KbSuggestionAuthor")
+  kbDecisions   KbSuggestion[]     @relation("KbSuggestionDecider")
+  kbRatings     KbRating[]
+  kbTicketLinks KbArticleTicket[]
+
   @@index([sectorId])
   @@index([role, active])
   @@map("usuarios")
@@ -197,6 +204,8 @@ model Ticket {
 
   stockMovements      StockMovement[]
   supplyInstallations SupplyInstallation[]
+
+  kbArticles KbArticleTicket[]
 
   @@index([printerId])
   @@index([status])
@@ -386,6 +395,7 @@ model Manufacturer {
 
   printerModels PrinterModel[]
   tonerModels   TonerModel[]
+  kbArticles    KbArticleManufacturer[]
 
   @@map("fabricantes")
 }
@@ -402,9 +412,10 @@ model PrinterModel {
   createdAt      DateTime         @default(now()) @map("criado_em") @db.Timestamptz(3)
   updatedAt      DateTime         @updatedAt @map("atualizado_em") @db.Timestamptz(3)
 
-  manufacturer Manufacturer         @relation(fields: [manufacturerId], references: [id], onDelete: Restrict)
+  manufacturer Manufacturer            @relation(fields: [manufacturerId], references: [id], onDelete: Restrict)
   printers     Printer[]
   toners       TonerCompatibility[]
+  kbArticles   KbArticlePrinterModel[]
 
   @@index([manufacturerId])
   @@map("modelos_impressora")
@@ -440,6 +451,8 @@ model Printer {
 
   stockMovements      StockMovement[]
   supplyInstallations SupplyInstallation[]
+
+  kbArticles KbArticlePrinter[]
 
   @@index([modelId])
   @@index([sectorId])
@@ -514,12 +527,13 @@ model TonerModel {
   createdAt      DateTime         @default(now()) @map("criado_em") @db.Timestamptz(3)
   updatedAt      DateTime         @updatedAt @map("atualizado_em") @db.Timestamptz(3)
 
-  manufacturer  Manufacturer         @relation(fields: [manufacturerId], references: [id], onDelete: Restrict)
+  manufacturer  Manufacturer          @relation(fields: [manufacturerId], references: [id], onDelete: Restrict)
   printers      TonerCompatibility[]
   stock         SupplyStock?
   movements     StockMovement[]
   installations SupplyInstallation[]
   events        SupplyEvent[]
+  kbArticles    KbArticleTonerModel[]
 
   @@index([manufacturerId])
   @@map("modelos_toner")
@@ -738,4 +752,277 @@ model SupplyEvent {
   @@index([supplyId, createdAt])
   @@index([actorId])
   @@map("suprimento_eventos")
+}
+
+// ---------------------------------------------------------------------------
+// Base de Conhecimento
+// ---------------------------------------------------------------------------
+
+enum KbArticleStatus {
+  RASCUNHO
+  EM_REVISAO
+  PUBLICADO
+  ARQUIVADO
+
+  @@map("status_artigo")
+}
+
+/// Situação da sugestão de atualização enviada pelo técnico para um artigo publicado.
+enum KbSuggestionStatus {
+  PENDENTE
+  APLICADA
+  RECUSADA
+
+  @@map("status_sugestao_artigo")
+}
+
+/// Quem pode ler o artigo publicado. Rascunhos e arquivados dependem do papel e da autoria.
+enum KbVisibility {
+  TODOS
+  EQUIPE_TI
+  SOMENTE_ADMIN
+
+  @@map("visibilidade_artigo")
+}
+
+enum KbLinkOrigin {
+  MANUAL
+  SOLUCAO
+
+  @@map("origem_vinculo_artigo")
+}
+
+model KbCategory {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @map("nome") @db.VarChar(80)
+  description String?  @map("descricao") @db.VarChar(300)
+  sortOrder   Int      @default(0) @map("ordem")
+  active      Boolean  @default(true) @map("ativo")
+  createdAt   DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  articles KbArticle[]
+
+  @@map("base_categorias")
+}
+
+/// Tipo de conteúdo (Tutorial, FAQ...). Tabela, e não enum, para o administrador poder incluir novos.
+model KbType {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @map("nome") @db.VarChar(60)
+  sortOrder Int      @default(0) @map("ordem")
+  active    Boolean  @default(true) @map("ativo")
+  createdAt DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  articles KbArticle[]
+
+  @@map("base_tipos")
+}
+
+model KbTag {
+  id          Int      @id @default(autoincrement())
+  /// Forma normalizada (minúsculas, sem acento, hífens): garante que "Wi-Fi" e "wifi" sejam a mesma tag.
+  name        String   @unique @map("nome") @db.VarChar(40)
+  displayName String   @map("nome_exibicao") @db.VarChar(40)
+  active      Boolean  @default(true) @map("ativo")
+  createdAt   DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  articles KbArticleTag[]
+
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "base_tags_nome_trgm_idx")
+  @@map("base_tags")
+}
+
+model KbArticle {
+  id             Int             @id @default(autoincrement())
+  slug           String          @unique @db.VarChar(160)
+  title          String          @map("titulo") @db.VarChar(200)
+  summary        String          @map("resumo") @db.VarChar(500)
+  /// Markdown em texto simples; nunca é interpretado como HTML.
+  content        String          @map("conteudo")
+  keywords       String?         @map("palavras_chave") @db.VarChar(300)
+  typeId         Int             @map("tipo_id")
+  categoryId     Int             @map("categoria_id")
+  authorId       Int             @map("autor_id")
+  status         KbArticleStatus @default(RASCUNHO)
+  visibility     KbVisibility    @default(EQUIPE_TI) @map("visibilidade")
+  featured       Boolean         @default(false) @map("destaque")
+  currentVersion Int             @default(1) @map("versao_atual")
+  viewCount      Int             @default(0) @map("consultas")
+  publishedAt    DateTime?       @map("publicado_em") @db.Timestamptz(3)
+  archivedAt     DateTime?       @map("arquivado_em") @db.Timestamptz(3)
+  createdAt      DateTime        @default(now()) @map("criado_em") @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  type     KbType     @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  category KbCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  author   User       @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  tags          KbArticleTag[]
+  versions      KbArticleVersion[]
+  suggestions   KbSuggestion[]
+  ratings       KbRating[]
+  tickets       KbArticleTicket[]
+  printers      KbArticlePrinter[]
+  printerModels KbArticlePrinterModel[]
+  tonerModels   KbArticleTonerModel[]
+  manufacturers KbArticleManufacturer[]
+
+  @@index([status, categoryId])
+  @@index([status, publishedAt])
+  @@index([typeId])
+  @@index([authorId])
+  @@index([updatedAt])
+  @@map("base_artigos")
+}
+
+model KbArticleTag {
+  articleId Int      @map("artigo_id")
+  tagId     Int      @map("tag_id")
+  createdAt DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  article KbArticle @relation(fields: [articleId], references: [id], onDelete: Restrict)
+  tag     KbTag     @relation(fields: [tagId], references: [id], onDelete: Restrict)
+
+  @@id([articleId, tagId])
+  @@index([tagId])
+  @@map("base_artigo_tags")
+}
+
+/// Histórico do artigo: somente inserção (gatilho no banco). Restaurar cria uma versão nova.
+model KbArticleVersion {
+  id                 Int      @id @default(autoincrement())
+  articleId          Int      @map("artigo_id")
+  number             Int      @map("numero")
+  title              String   @map("titulo") @db.VarChar(200)
+  summary            String   @map("resumo") @db.VarChar(500)
+  content            String   @map("conteudo")
+  authorId           Int      @map("autor_id")
+  changeNote         String?  @map("resumo_alteracao") @db.VarChar(300)
+  restoredFromNumber Int?     @map("restaurada_da_versao")
+  createdAt          DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  article KbArticle @relation(fields: [articleId], references: [id], onDelete: Restrict)
+  author  User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@unique([articleId, number])
+  @@index([authorId])
+  @@map("base_versoes")
+}
+
+/// Sugestão de atualização de um artigo publicado. O administrador aplica (gera versão nova) ou recusa.
+/// Nunca é apagada: fica o registro de quem sugeriu, quem decidiu e por quê.
+model KbSuggestion {
+  id           Int                @id @default(autoincrement())
+  articleId    Int                @map("artigo_id")
+  authorId     Int                @map("autor_id")
+  /// Versão do artigo no momento da sugestão: se o artigo mudou depois, a sugestão não se aplica sozinha.
+  baseVersion  Int                @map("versao_base")
+  title        String             @map("titulo") @db.VarChar(200)
+  summary      String             @map("resumo") @db.VarChar(500)
+  content      String             @map("conteudo")
+  reason       String             @map("motivo") @db.VarChar(300)
+  status       KbSuggestionStatus @default(PENDENTE)
+  decidedById  Int?               @map("decidida_por_id")
+  decidedAt    DateTime?          @map("decidida_em") @db.Timestamptz(3)
+  decisionNote String?            @map("nota_decisao") @db.VarChar(300)
+  createdAt    DateTime           @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  article   KbArticle @relation(fields: [articleId], references: [id], onDelete: Restrict)
+  author    User      @relation("KbSuggestionAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  decidedBy User?     @relation("KbSuggestionDecider", fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([articleId, status])
+  @@index([authorId])
+  @@index([decidedById])
+  @@map("base_sugestoes")
+}
+
+/// "Foi útil?": um voto por artigo e usuário (o último vale). Sem login real, é indicativo.
+model KbRating {
+  id        Int      @id @default(autoincrement())
+  articleId Int      @map("artigo_id")
+  userId    Int      @map("usuario_id")
+  helpful   Boolean  @map("util")
+  reason    String?  @map("motivo") @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  article KbArticle @relation(fields: [articleId], references: [id], onDelete: Restrict)
+  user    User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([articleId, userId])
+  @@index([articleId, helpful])
+  @@map("base_avaliacoes")
+}
+
+/// Vínculo artigo-PR. Só lê o PR: toda gravação em PR continua pelo ticket-service.
+model KbArticleTicket {
+  articleId   Int          @map("artigo_id")
+  ticketId    Int          @map("pr_id")
+  origin      KbLinkOrigin @default(MANUAL) @map("origem")
+  createdById Int          @map("criado_por_id")
+  createdAt   DateTime     @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  article   KbArticle @relation(fields: [articleId], references: [id], onDelete: Restrict)
+  ticket    Ticket    @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  createdBy User      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@id([articleId, ticketId])
+  @@index([ticketId])
+  @@map("base_artigo_prs")
+}
+
+model KbArticlePrinter {
+  articleId Int      @map("artigo_id")
+  printerId Int      @map("impressora_id")
+  createdAt DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  article KbArticle @relation(fields: [articleId], references: [id], onDelete: Restrict)
+  printer Printer   @relation(fields: [printerId], references: [id], onDelete: Restrict)
+
+  @@id([articleId, printerId])
+  @@index([printerId])
+  @@map("base_artigo_impressoras")
+}
+
+model KbArticlePrinterModel {
+  articleId Int      @map("artigo_id")
+  modelId   Int      @map("modelo_id")
+  createdAt DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  article KbArticle    @relation(fields: [articleId], references: [id], onDelete: Restrict)
+  model   PrinterModel @relation(fields: [modelId], references: [id], onDelete: Restrict)
+
+  @@id([articleId, modelId])
+  @@index([modelId])
+  @@map("base_artigo_modelos_impressora")
+}
+
+model KbArticleTonerModel {
+  articleId Int      @map("artigo_id")
+  tonerId   Int      @map("toner_id")
+  createdAt DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  article KbArticle  @relation(fields: [articleId], references: [id], onDelete: Restrict)
+  toner   TonerModel @relation(fields: [tonerId], references: [id], onDelete: Restrict)
+
+  @@id([articleId, tonerId])
+  @@index([tonerId])
+  @@map("base_artigo_modelos_toner")
+}
+
+model KbArticleManufacturer {
+  articleId      Int      @map("artigo_id")
+  manufacturerId Int      @map("fabricante_id")
+  createdAt      DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  article      KbArticle    @relation(fields: [articleId], references: [id], onDelete: Restrict)
+  manufacturer Manufacturer @relation(fields: [manufacturerId], references: [id], onDelete: Restrict)
+
+  @@id([articleId, manufacturerId])
+  @@index([manufacturerId])
+  @@map("base_artigo_fabricantes")
 }

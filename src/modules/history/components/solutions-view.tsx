@@ -1,6 +1,6 @@
 // Aba "Soluções" do Histórico: pesquisa de soluções aplicadas em PRs anteriores.
 // As soluções são referência para a equipe; nada é aplicado a outro PR.
-import { CircleCheck, Info, Lightbulb, RotateCcw, SearchX } from "lucide-react";
+import { BookOpen, CircleCheck, FilePlus2, Info, Lightbulb, RotateCcw, SearchX } from "lucide-react";
 import Link from "next/link";
 import { Pagination } from "@/components/ui/pagination";
 import { db } from "@/lib/db";
@@ -10,6 +10,8 @@ import { isDatabaseReachable } from "@/modules/dashboard/queries/shared";
 import { historyTicketHref } from "../domain/navigation";
 import { SOLUTION_EXAMPLES, highlightParts, parseSolutionFilters, solutionFiltersToQuery } from "../domain/solutions";
 import { searchSolutions, type SolutionResult } from "../queries/solutions";
+import { articleScope, canCreateArticle } from "@/modules/knowledge/domain/rules";
+import { getArticlesByTickets } from "@/modules/knowledge/queries/tickets";
 import { HistoryAccessDenied, getHistoryAccess } from "./history-access";
 import { ExportButtons } from "./export-buttons";
 import { SolutionsSearchBar } from "./solutions-search-bar";
@@ -26,6 +28,10 @@ export async function SolutionsView({ searchParams }: { searchParams: SearchPara
     searchSolutions(db, filters),
     db.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
+  // Artigos já criados a partir de cada PR (e o atalho de criar, para quem pode).
+  const scope = articleScope(access.viewer);
+  const articlesByTicket = scope ? await getArticlesByTickets(db, scope, result.items.map((i) => i.id)) : new Map();
+  const canCreate = canCreateArticle(access.viewer);
   const origin = `/historico/solucoes${solutionFiltersToQuery({ ...filters, page: result.page })}`;
 
   return (
@@ -89,7 +95,7 @@ export async function SolutionsView({ searchParams }: { searchParams: SearchPara
             <>
               <ol className="space-y-3">
                 {result.items.map((item) => (
-                  <SolutionCard key={item.id} item={item} terms={result.terms} origin={origin} />
+                  <SolutionCard key={item.id} item={item} terms={result.terms} origin={origin} articles={articlesByTicket.get(item.id) ?? []} canCreate={canCreate} />
                 ))}
               </ol>
               <div className="overflow-hidden rounded-xl border border-border bg-surface">
@@ -110,7 +116,19 @@ export async function SolutionsView({ searchParams }: { searchParams: SearchPara
   );
 }
 
-function SolutionCard({ item, terms, origin }: { item: SolutionResult; terms: string[]; origin: string }) {
+function SolutionCard({
+  item,
+  terms,
+  origin,
+  articles,
+  canCreate,
+}: {
+  item: SolutionResult;
+  terms: string[];
+  origin: string;
+  articles: { slug: string; title: string }[];
+  canCreate: boolean;
+}) {
   const href = historyTicketHref(item.number, origin);
   return (
     <li className="animate-fade-in rounded-xl border border-border bg-surface p-4 transition-colors hover:border-gold-line/60 sm:p-5">
@@ -175,7 +193,24 @@ function SolutionCard({ item, terms, origin }: { item: SolutionResult; terms: st
         </div>
       )}
 
-      <div className="mt-3 flex justify-end">
+      {articles.length > 0 && (
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-muted">
+          <BookOpen className="size-3.5 text-gold" aria-hidden />
+          Artigo na Base:
+          {articles.map((a) => (
+            <Link key={a.slug} href={`/base-conhecimento/artigos/${a.slug}`} className="font-medium text-gold hover:underline">
+              {a.title}
+            </Link>
+          ))}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap justify-end gap-x-4 gap-y-2">
+        {canCreate && (
+          <Link href={`/base-conhecimento/novo?pr=${item.number}`} className="inline-flex items-center gap-1.5 text-xs font-medium text-gold hover:underline">
+            <FilePlus2 className="size-3.5" aria-hidden />
+            Criar artigo a partir da solução
+          </Link>
+        )}
         <Link href={href} className="inline-flex items-center gap-1.5 text-xs font-medium text-gold hover:underline">
           <Lightbulb className="size-3.5" aria-hidden />
           Ver o histórico completo

@@ -3,7 +3,6 @@
 // automaticamente a outro PR.
 import { z } from "zod";
 import { parseIsoDate } from "@/lib/time-zone";
-import { SQL_ACCENTS } from "./text";
 
 export const SOLUTIONS_PAGE_SIZE = 10;
 
@@ -68,41 +67,5 @@ export function solutionFiltersToQuery(filters: Partial<SolutionFilters>): strin
   return query ? `?${query}` : "";
 }
 
-// ---------------------------------------------------------------------------
-// Destaque dos termos no texto (sem diferença de acentos e maiúsculas)
-// ---------------------------------------------------------------------------
-
-/** Mesma tradução do normalizeText, mas letra a letra (mantém as posições do texto original). */
-function normalizeChars(text: string): string {
-  let out = "";
-  for (const ch of text) {
-    const lower = ch.toLowerCase();
-    const i = SQL_ACCENTS.from.indexOf(lower);
-    out += i >= 0 ? SQL_ACCENTS.to[i] : lower.length === ch.length ? lower : ch;
-  }
-  return out;
-}
-
-export type TextPart = { text: string; match: boolean };
-
-/** Divide o texto em trechos, marcando os que correspondem a algum termo da pesquisa. */
-export function highlightParts(text: string, terms: string[]): TextPart[] {
-  const normalized = normalizeChars(text);
-  if (terms.length === 0 || normalized.length !== text.length) return [{ text, match: false }];
-
-  const marked = new Array<boolean>(text.length).fill(false);
-  for (const term of terms) {
-    if (!term) continue;
-    for (let i = normalized.indexOf(term); i >= 0; i = normalized.indexOf(term, i + term.length)) {
-      for (let j = i; j < i + term.length; j++) marked[j] = true;
-    }
-  }
-
-  const parts: TextPart[] = [];
-  for (let i = 0; i < text.length; i++) {
-    const last = parts.at(-1);
-    if (last && last.match === marked[i]) last.text += text[i];
-    else parts.push({ text: text[i], match: marked[i] });
-  }
-  return parts;
-}
+// O destaque dos termos vive em src/lib/search-text.ts (também usado pela Base de Conhecimento).
+export { highlightParts, type TextPart } from "@/lib/search-text";

@@ -2,6 +2,7 @@
 // Para liberar um módulo no futuro: criar a rota correspondente e mudar
 // "available" para true. Nenhum outro arquivo precisa ser alterado.
 import {
+  BookOpen,
   Droplet,
   FileBarChart,
   History,
@@ -35,6 +36,7 @@ export const NAVIGATION: NavGroup[] = [
       { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, available: true },
       { label: "PRs", href: "/prs", icon: Ticket, available: true, pageTitle: "Pedidos de Requisição" },
       { label: "Histórico", href: "/historico", icon: History, available: true },
+      { label: "Base de Conhecimento", href: "/base-conhecimento", icon: BookOpen, available: true },
     ],
   },
   {

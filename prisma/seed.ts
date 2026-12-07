@@ -27,6 +27,32 @@ export const CATEGORIES = [
   "Outros",
 ] as const;
 
+/** Base de Conhecimento: categorias e tipos de conteúdo iniciais (o administrador pode alterar depois). */
+export const KB_CATEGORIES = [
+  "Hardware",
+  "Software",
+  "Redes e Internet",
+  "Impressoras",
+  "Toners e suprimentos",
+  "Sistemas internos",
+  "Windows",
+  "Servidores",
+  "Segurança",
+  "Acessos",
+  "Procedimentos gerais",
+] as const;
+
+export const KB_TYPES = [
+  "Tutorial",
+  "Procedimento operacional",
+  "Solução de problema",
+  "Guia de configuração",
+  "Documentação técnica",
+  "FAQ",
+  "Comunicado interno",
+  "Outros",
+] as const;
+
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL não definida.");
@@ -39,6 +65,12 @@ async function main() {
     }
     for (const name of CATEGORIES) {
       await db.category.upsert({ where: { name }, update: {}, create: { name } });
+    }
+    for (const [i, name] of KB_CATEGORIES.entries()) {
+      await db.kbCategory.upsert({ where: { name }, update: {}, create: { name, sortOrder: i + 1 } });
+    }
+    for (const [i, name] of KB_TYPES.entries()) {
+      await db.kbType.upsert({ where: { name }, update: {}, create: { name, sortOrder: i + 1 } });
     }
     const [priorities, categories] = await Promise.all([db.priority.count(), db.category.count()]);
     console.log(`✔ Configuração pronta: ${priorities} prioridades, ${categories} categorias.`);

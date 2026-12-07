@@ -18,6 +18,7 @@ import { parseMovementFilters } from "../domain/movement-filters";
 import { getPrinterModelChoices, getSupplyDetail } from "../queries/catalog";
 import { getSupplyInstallations } from "../queries/installations";
 import { listMovements } from "../queries/movements";
+import { SupplyKnowledge } from "@/modules/knowledge/components/equipment-knowledge";
 import { InstallationTable } from "./installation-table";
 import { MovementTable } from "./movement-table";
 import { StockPanel } from "./stock-panel";
@@ -118,6 +119,7 @@ export async function SupplyDetailView({ id, saved }: { id: string; saved: boole
       </section>
 
       <SupplyCompatibility supply={supply} choices={choices} canEdit={canEdit} />
+      <SupplyKnowledge viewer={access.viewer} supply={supply} />
 
       <section className="rounded-xl border border-border bg-surface p-4 sm:p-5">
         <h4 className="text-sm font-semibold">Histórico do cadastro</h4>
