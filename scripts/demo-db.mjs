@@ -3,6 +3,8 @@
 //   2. aplica a configuração (prioridades e categorias)
 //   3. gera os dados fictícios (prisma/seed-demo.ts)
 // Todos os passos usam DEMO_DATABASE_URL. O banco real não é tocado.
+// O cofre de acessos só guarda as senhas FICTÍCIAS se o .env tiver ACESSOS_CHAVE_DEMO; sem ela, os
+// acessos fictícios são criados sem senha.
 //
 // Uso: npm run db:demo
 import "dotenv/config";
@@ -31,7 +33,7 @@ for (const [label, script, args] of steps) {
     cwd: ROOT,
     stdio: "inherit",
     // DATABASE_URL redirecionada para o banco de demonstração apenas neste processo.
-    env: { ...process.env, DATABASE_URL: demoUrl },
+    env: { ...process.env, DATABASE_URL: demoUrl, APP_DATA_MODE: "demo" },
   });
   if (result.status !== 0) {
     console.error(`\n✖ Falha em: ${label}\n`);

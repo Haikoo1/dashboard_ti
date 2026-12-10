@@ -1,6 +1,6 @@
 # Sistema de Gestão de TI
 
-Um painel para o departamento de TI acompanhar chamados, impressoras e toners. Roda no seu computador,
+Um painel para o departamento de TI acompanhar chamados, impressoras, toners e acessos. Roda no seu computador,
 com banco de dados próprio, e não depende de nenhum serviço na internet para funcionar.
 
 ## O que você consegue fazer
@@ -12,12 +12,14 @@ com banco de dados próprio, e não depende de nenhum serviço na internet para 
 | Histórico | Consultar o que já foi atendido, achar soluções antigas, enxergar problemas repetidos e exportar relatórios |
 | Impressoras | Manter o cadastro dos equipamentos, manutenções e chamados de cada um |
 | Toners | Controlar modelos, estoque, movimentações e trocas nas impressoras |
+| Acessos | Cadastrar os acessos da equipe (endereço, usuário e senha cifrada) e ver quem consultou cada um |
 
 Os itens do menu marcados como "Em breve" ainda não existem.
 
 > **Atenção:** o sistema não tem login. Quem usa o computador pode escolher qualquer usuário. A escolha
 > serve para registrar quem fez cada ação, e não para proteger os dados. Não exponha o sistema na rede
-> nem na internet.
+> nem na internet. Por isso o cofre de [Acessos](#acessos-cofre-de-senhas) ainda **não guarda senhas
+> verdadeiras**.
 
 ## Instalação
 
@@ -127,6 +129,14 @@ avisa que os dados são fictícios. Para voltar aos seus dados, use `APP_DATA_MO
 
 Rodar `npm run db:demo` de novo apaga o que você fez na demonstração e gera tudo outra vez.
 
+Para a demonstração do cofre ter senhas (inventadas), crie uma chave antes de rodar o `db:demo`:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+Cole o resultado no `.env`, em `ACESSOS_CHAVE_DEMO=`. Sem a chave, os acessos fictícios são criados sem senha.
+
 ## No dia a dia
 
 O banco não liga sozinho com o Windows. Dentro da pasta do projeto:
@@ -169,6 +179,10 @@ New-Item -ItemType Directory -Force backups
 & "C:\Program Files\PostgreSQL\18\bin\pg_dump.exe" -h localhost -p 5433 -U gestao_ti -Fc -f backups\gestao_ti.dump gestao_ti
 ```
 
+Se você tiver uma chave do cofre no `.env` (`ACESSOS_CHAVE`), guarde uma cópia dela **separada** do backup,
+por exemplo num gerenciador de senhas. O backup do banco só tem as senhas cifradas: sem a chave, ninguém
+as recupera.
+
 Para atualizar o sistema, faça o backup, encerre o `npm run dev` e rode:
 
 ```powershell
@@ -198,6 +212,7 @@ npx prisma migrate deploy
 | Porta 5433 ocupada | Antes do primeiro `db:up`, troque a porta em `POSTGRES_PORT` e nos três endereços |
 | Porta 3000 ocupada | O Next.js oferece outra porta: use o endereço que ele mostrar no terminal |
 | A tela pede para ligar o banco | Rode `npm run db:up` e recarregue a página |
+| `Não foi possível abrir a senha guardada` | A chave do cofre no `.env` mudou ou sumiu. Recoloque a chave usada quando a senha foi guardada |
 
 Se o banco não ligar, o motivo costuma estar em `.pgdata/server.log`.
 
@@ -208,8 +223,8 @@ Se o banco não ligar, o motivo costuma estar em `.pgdata/server.log`.
 | Perfil | O que pode fazer |
 |---|---|
 | Administrador | Tudo, inclusive cadastros, catálogos, ajustes de estoque e estornos |
-| Técnico | Atender chamados, cuidar de status, local, rede e manutenção das impressoras, registrar movimentações e trocas de toner |
-| Solicitante | Abrir chamados no próprio nome e comentar neles. Não acessa Histórico, Impressoras nem Toners |
+| Técnico | Atender chamados, cuidar de status, local, rede e manutenção das impressoras, registrar movimentações e trocas de toner, consultar os acessos liberados para a equipe |
+| Solicitante | Abrir chamados no próprio nome e comentar neles. Não acessa Histórico, Impressoras, Toners nem Acessos |
 
 Ao abrir um chamado, o solicitante pode indicar a impressora, sem ver os dados de rede.
 
@@ -341,6 +356,49 @@ sistema mostra o rendimento estimado pelo fabricante e o intervalo entre trocas.
 
 Os alertas aparecem na tela. O sistema não envia e-mail nem outras notificações, e não faz compras nem
 cadastra fornecedores.
+
+### Acessos (cofre de senhas)
+
+Cada acesso tem nome, categoria, endereço, usuário, descrição, observações e, se for o caso, uma senha.
+
+> **Hoje o cofre não aceita senhas no banco real.** Como o sistema não tem login, qualquer pessoa no
+> computador poderia se passar por um administrador. No banco real dá para cadastrar tudo, menos a senha.
+> Guardar e mostrar senhas funciona só na demonstração, com dados inventados. Não cadastre credenciais
+> verdadeiras lá.
+
+| Perfil | No cofre |
+|---|---|
+| Administrador | Cadastra, edita, arquiva, guarda, troca e apaga senhas, e vê o histórico |
+| Técnico | Consulta, mostra e copia os acessos marcados como "Equipe de TI" |
+| Solicitante | Não entra |
+
+Como a senha é protegida:
+
+- ela é cifrada (AES-256-GCM) antes de ir para o banco, com uma chave que fica só no `.env`;
+- não vem junto com a página: só aparece quando alguém clica em **Mostrar** ou **Copiar**, e some da tela
+  em 30 segundos;
+- cada senha mostrada e cada alteração fica registrada com quem fez e quando, num histórico que o sistema
+  não deixa editar. Aberturas repetidas em menos de 30 segundos contam uma vez, e a cópia é registrada a
+  partir do aviso do navegador;
+- há um limite por pessoa de 10 revelações e 20 cópias por minuto.
+
+O que isso **não** protege:
+
+- quem tem acesso ao computador tem acesso ao `.env` (a chave) e ao banco;
+- só a senha é cifrada. Nome, endereço, usuário, descrição e observações ficam em texto aberto: não
+  escreva segredo nesses campos;
+- uma senha copiada fica na área de transferência do Windows, e no histórico dela (Win+V) se ele estiver
+  ligado.
+
+Um acesso não é excluído: é arquivado. A senha guardada pode ser apagada.
+
+**Chave do cofre.** Cada ambiente usa a sua: `ACESSOS_CHAVE` (real), `ACESSOS_CHAVE_DEMO` (demonstração) e
+`ACESSOS_CHAVE_TESTE` (testes). Nunca repita a mesma, nunca coloque no Git nem no banco, e guarde uma
+cópia fora deste computador. **Perder a chave é perder as senhas.** Para trocar, coloque a chave nova na
+variável e a antiga em `ACESSOS_CHAVE_ANTERIORES` (nos outros ambientes, `ACESSOS_CHAVE_DEMO_ANTERIORES` e
+`ACESSOS_CHAVE_TESTE_ANTERIORES`). As senhas antigas continuam abrindo com a chave antiga até serem salvas
+de novo, uma por uma. O `npm run db:check` mostra quantas chaves estão em uso: só apague a antiga quando
+aparecer 1.
 
 ## Para quem vai mexer no código
 

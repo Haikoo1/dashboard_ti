@@ -20,7 +20,12 @@ function getConnectionString(mode: DataMode): string {
 }
 
 export function createPrismaClient(connectionString: string): PrismaClient {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString }),
+    // Cofre de acessos: a senha cifrada NUNCA vem por padrão (nem em include, nem em findMany sem
+    // select, nem pela relação). Só quem pede `select: { encrypted: true }` a recebe: o service que revela.
+    omit: { accessSecret: { encrypted: true } },
+  });
 }
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };

@@ -5,6 +5,7 @@
 // Uso: npm run db:check   (o banco precisa estar ligado: npm run db:up)
 import "dotenv/config";
 import { createPrismaClient } from "../src/lib/db";
+import { checkAccessIntegrity } from "../src/modules/access/service/integrity";
 import { checkKnowledgeIntegrity } from "../src/modules/knowledge/queries/integrity";
 import { checkPrinterIntegrity } from "../src/modules/printers/queries/integrity";
 import { checkSupplyIntegrity } from "../src/modules/supplies/queries/integrity";
@@ -34,12 +35,14 @@ async function main() {
       const printers = await checkPrinterIntegrity(db);
       const supplies = await checkSupplyIntegrity(db);
       const knowledge = await checkKnowledgeIntegrity(db);
+      const vault = await checkAccessIntegrity(db);
       const ok =
         report.ticketProblems.length === 0 &&
         report.generalProblems.length === 0 &&
         printers.problems.length === 0 &&
         supplies.problems.length === 0 &&
-        knowledge.problems.length === 0;
+        knowledge.problems.length === 0 &&
+        vault.problems.length === 0;
       failed ||= !ok;
 
       console.log(`\n${ok ? "✔" : "✖"} Banco ${target.label}`);
@@ -52,6 +55,12 @@ async function main() {
       } else {
         console.log("  Base de Conhecimento: migrations ainda não aplicadas neste banco (nada a conferir).");
       }
+      if (vault.installed) {
+        console.log(`  Cofre de acessos: ${vault.accesses} acessos · senhas guardadas: ${vault.secrets} · eventos: ${vault.events} · chaves em uso: ${vault.keyIds.length}`);
+      } else {
+        console.log("  Cofre de acessos: migrations ainda não aplicadas neste banco (nada a conferir).");
+      }
+      for (const p of vault.problems.slice(0, 20)) console.log(`  ✖ Acesso ${p.name}: ${p.problems.join("; ")}`);
       for (const p of knowledge.problems.slice(0, 20)) console.log(`  ✖ Artigo ${p.name}: ${p.problems.join("; ")}`);
       for (const p of supplies.problems.slice(0, 20)) console.log(`  ✖ ${p.name}: ${p.problems.join("; ")}`);
       for (const p of printers.problems.slice(0, 20)) console.log(`  ✖ ${p.name}: ${p.problems.join("; ")}`);
@@ -61,7 +70,7 @@ async function main() {
         for (const p of t.problems) console.log(`      - ${p}`);
       }
       if (report.ticketProblems.length > 20) console.log(`  … e mais ${report.ticketProblems.length - 20} PRs com problemas.`);
-      if (ok) console.log("  Histórico íntegro: PRs, impressoras, saldos de estoque e versões da Base refeitos pelo histórico conferem com o gravado.");
+      if (ok) console.log("  Histórico íntegro: PRs, impressoras, saldos de estoque e versões da Base e senhas do cofre (presença e arquivamento) refeitos pelo histórico conferem com o gravado.");
     } finally {
       await db.$disconnect();
     }

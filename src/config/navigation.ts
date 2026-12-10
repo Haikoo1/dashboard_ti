@@ -6,6 +6,7 @@ import {
   Droplet,
   FileBarChart,
   History,
+  KeyRound,
   LayoutDashboard,
   MonitorSmartphone,
   Package,
@@ -51,6 +52,7 @@ export const NAVIGATION: NavGroup[] = [
   {
     label: "Gestão",
     items: [
+      { label: "Acessos", href: "/acessos", icon: KeyRound, available: true, pageTitle: "Cofre de acessos" },
       { label: "Relatórios", href: "/relatorios", icon: FileBarChart, available: false },
       { label: "Configurações", href: "/configuracoes", icon: Settings, available: true },
     ],

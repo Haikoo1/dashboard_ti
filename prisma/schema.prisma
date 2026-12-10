@@ -122,6 +122,12 @@ model User {
   kbRatings     KbRating[]
   kbTicketLinks KbArticleTicket[]
 
+  accessesCreated  Access[]       @relation("AccessCreator")
+  accessesUpdated  Access[]       @relation("AccessUpdater")
+  accessesArchived Access[]       @relation("AccessArchiver")
+  accessEvents     AccessEvent[]
+  accessSecretsSet AccessSecret[]
+
   @@index([sectorId])
   @@index([role, active])
   @@map("usuarios")
@@ -1025,4 +1031,125 @@ model KbArticleManufacturer {
   @@id([articleId, manufacturerId])
   @@index([manufacturerId])
   @@map("base_artigo_fabricantes")
+}
+
+// ---------------------------------------------------------------------------
+// Gestão de Acessos (cofre de credenciais)
+// ---------------------------------------------------------------------------
+
+enum AccessStatus {
+  ATIVO
+  ARQUIVADO
+
+  @@map("status_acesso")
+}
+
+/// Quem pode ler o acesso: o técnico vê "Equipe de TI"; o administrador vê tudo.
+enum AccessVisibility {
+  EQUIPE_TI
+  SOMENTE_ADMIN
+
+  @@map("visibilidade_acesso")
+}
+
+enum AccessEventType {
+  CRIADO
+  EDITADO
+  SENHA_DEFINIDA
+  SENHA_ALTERADA
+  SENHA_APAGADA
+  CONSULTADO
+  SENHA_REVELADA
+  SENHA_COPIADA
+  ARQUIVADO
+  REATIVADO
+  ACESSO_NEGADO
+
+  @@map("tipo_evento_acesso")
+}
+
+model AccessCategory {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @map("nome") @db.VarChar(80)
+  description String?  @map("descricao") @db.VarChar(300)
+  sortOrder   Int      @default(0) @map("ordem")
+  active      Boolean  @default(true) @map("ativo")
+  createdAt   DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  accesses Access[]
+
+  @@map("acesso_categorias")
+}
+
+/// Cadastro de um serviço ou sistema. A senha NÃO fica aqui: fica cifrada em AccessSecret, para que
+/// nenhuma lista ou consulta comum traga o segredo.
+model Access {
+  id           Int              @id @default(autoincrement())
+  name         String           @map("nome") @db.VarChar(150)
+  url          String?          @db.VarChar(500)
+  username     String?          @map("usuario") @db.VarChar(200)
+  description  String?          @map("descricao") @db.VarChar(500)
+  /// Texto simples: a tela avisa para não colocar senhas aqui.
+  notes        String?          @map("observacoes") @db.VarChar(2000)
+  categoryId   Int              @map("categoria_id")
+  visibility   AccessVisibility @default(EQUIPE_TI) @map("visibilidade")
+  status       AccessStatus     @default(ATIVO)
+  createdById  Int              @map("criado_por_id")
+  updatedById  Int              @map("atualizado_por_id")
+  archivedById Int?             @map("arquivado_por_id")
+  archivedAt   DateTime?        @map("arquivado_em") @db.Timestamptz(3)
+  createdAt    DateTime         @default(now()) @map("criado_em") @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  category   AccessCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdBy  User           @relation("AccessCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy  User           @relation("AccessUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
+  archivedBy User?          @relation("AccessArchiver", fields: [archivedById], references: [id], onDelete: Restrict)
+  events     AccessEvent[]
+  secret     AccessSecret?
+
+  @@index([status, visibility, categoryId])
+  @@index([categoryId])
+  @@index([createdById])
+  @@index([updatedById])
+  @@index([archivedById])
+  @@map("acessos")
+}
+
+/// Senha cifrada (AES-256-GCM, ver src/modules/access/domain/crypto.ts), uma por acesso. O banco recusa
+/// qualquer valor que não tenha o formato do cifrado: texto puro nunca entra. Só o service do cofre lê.
+model AccessSecret {
+  accessId    Int      @id @map("acesso_id")
+  /// Formato v1:idChave:iv:tag:cifrado.
+  encrypted   String   @map("senha_cifrada") @db.Text
+  /// Preenchida pelo banco (gatilho: now() no INSERT e no UPDATE): nunca grave esta data.
+  updatedAt   DateTime @default(now()) @map("atualizada_em") @db.Timestamptz(3)
+  updatedById Int      @map("atualizada_por_id")
+
+  access    Access @relation(fields: [accessId], references: [id], onDelete: Restrict)
+  updatedBy User   @relation(fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@index([updatedById])
+  @@map("acesso_segredos")
+}
+
+/// Auditoria do cofre. Só inserção (gatilho). "changes" guarda só NOMES de campos, nunca valores.
+model AccessEvent {
+  id        Int             @id @default(autoincrement())
+  /// Nulos só em ACESSO_NEGADO (tentativa sem acesso identificável ou sem usuário válido).
+  accessId  Int?            @map("acesso_id")
+  actorId   Int?            @map("usuario_id")
+  type      AccessEventType @map("tipo")
+  changes   Json?           @map("alteracoes")
+  reason    String?         @map("motivo") @db.VarChar(300)
+  createdAt DateTime        @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  access Access? @relation(fields: [accessId], references: [id], onDelete: Restrict)
+  actor  User?   @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([accessId, createdAt])
+  @@index([type, createdAt])
+  @@index([actorId, createdAt])
+  @@map("acesso_eventos")
 }

@@ -3,6 +3,7 @@
 // Botão "Copiar" dos blocos de código.
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
+import { copyText } from "@/lib/clipboard";
 
 export function CopyButton({ text }: { text: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
@@ -21,27 +22,4 @@ export function CopyButton({ text }: { text: string }) {
       <span aria-live="polite">{state === "copied" ? "Copiado" : state === "failed" ? "Não foi possível copiar" : "Copiar"}</span>
     </button>
   );
-}
-
-/** Área de transferência moderna; se o navegador recusar, tenta o método antigo. */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
-    area.select();
-    try {
-      return document.execCommand("copy");
-    } catch {
-      return false;
-    } finally {
-      area.remove();
-    }
-  }
 }

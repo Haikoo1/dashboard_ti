@@ -17,6 +17,7 @@
 import "dotenv/config";
 import { createPrismaClient } from "../src/lib/db";
 import { seedDemoMaintenances, seedDemoPrinters, seedDemoTicketPrinters, seedDemoToners } from "./seed-demo-printers";
+import { seedDemoAccess } from "./seed-demo-access";
 import { seedDemoKnowledge } from "./seed-demo-knowledge";
 import { seedDemoSupplyHistory } from "./seed-demo-supplies";
 import type { Prisma } from "../src/generated/prisma/client";
@@ -291,7 +292,7 @@ async function main() {
 
     console.log(`→ Limpando dados operacionais de "${dbName}"...`);
     await db.$executeRawUnsafe(
-      'TRUNCATE TABLE "base_avaliacoes", "base_sugestoes", "base_versoes", "base_artigo_tags", "base_artigo_prs", "base_artigo_impressoras", "base_artigo_modelos_impressora", "base_artigo_modelos_toner", "base_artigo_fabricantes", "base_artigos", "base_tags", "movimentacoes_estoque", "instalacoes_suprimento", "suprimento_eventos", "estoque_suprimentos", "compatibilidade_toner", "modelos_toner", "impressora_eventos", "manutencoes", "impressoras", "modelos_impressora", "fabricantes", "pr_eventos", "pr_comentarios", "prs", "usuarios", "setores" RESTART IDENTITY',
+      'TRUNCATE TABLE "acesso_eventos", "acesso_segredos", "acessos", "acesso_categorias", "base_avaliacoes", "base_sugestoes", "base_versoes", "base_artigo_tags", "base_artigo_prs", "base_artigo_impressoras", "base_artigo_modelos_impressora", "base_artigo_modelos_toner", "base_artigo_fabricantes", "base_artigos", "base_tags", "movimentacoes_estoque", "instalacoes_suprimento", "suprimento_eventos", "estoque_suprimentos", "compatibilidade_toner", "modelos_toner", "impressora_eventos", "manutencoes", "impressoras", "modelos_impressora", "fabricantes", "pr_eventos", "pr_comentarios", "prs", "usuarios", "setores" RESTART IDENTITY',
     );
 
     // --- Setores e usuários ------------------------------------------------
@@ -567,6 +568,7 @@ async function main() {
     console.log(`→ Vinculando impressoras a ${await seedDemoTicketPrinters(db)} PRs fictícios...`);
     console.log(`→ Registrando ${await seedDemoSupplyHistory(db)} instalações fictícias de toner...`);
     console.log(`→ Escrevendo ${await seedDemoKnowledge(db)} artigos fictícios da Base de Conhecimento...`);
+    console.log(`→ Cadastrando ${await seedDemoAccess(db)} acessos fictícios no cofre...`);
 
     const byStatus = await db.ticket.groupBy({ by: ["status"], _count: true });
     console.log("✔ Demonstração pronta. PRs por status:");

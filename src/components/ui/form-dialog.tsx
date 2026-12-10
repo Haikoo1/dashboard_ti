@@ -4,7 +4,7 @@
 // Usa o <dialog> nativo do navegador (foco preso, Esc fecha, fundo escurecido).
 // Fecha sozinha quando a ação termina com sucesso e avisa o componente pai.
 import { X } from "lucide-react";
-import { useActionState, useEffect, useRef, type FormEvent, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useRef, type FormEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export type ActionResult = { ok: boolean; message: string; field?: string; values?: Record<string, string> };
@@ -18,8 +18,17 @@ export type FormState = { errorField?: string; values?: Record<string, string> }
  */
 export function keepFieldsOnError(result: { ok: boolean } | null) {
   return (e: FormEvent<HTMLFormElement>) => {
-    if (result && !result.ok) e.preventDefault();
+    if (result && !result.ok) {
+      e.preventDefault();
+      // Campo de senha nunca fica preenchido depois de um erro: a pessoa digita de novo.
+      clearSecretInputs(e.currentTarget);
+    }
   };
+}
+
+/** Esvazia os campos marcados com data-secret (senhas) dentro de `root`. */
+export function clearSecretInputs(root: ParentNode) {
+  for (const input of root.querySelectorAll<HTMLInputElement>("input[data-secret]")) input.value = "";
 }
 
 type Props = {
@@ -37,6 +46,7 @@ type Props = {
 export function FormDialog({ title, description, trigger, action, submitLabel, onSuccess, children }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [state, formAction, pending] = useActionState(action, null);
+  const titleId = useId();
 
   useEffect(() => {
     if (state?.ok) {
@@ -61,13 +71,14 @@ export function FormDialog({ title, description, trigger, action, submitLabel, o
       </button>
       <dialog
         ref={dialogRef}
-        aria-labelledby={`${title}-titulo`}
+        aria-labelledby={titleId}
+        onClose={(e) => clearSecretInputs(e.currentTarget)}
         className="m-auto w-[min(100%-2rem,32rem)] rounded-2xl border border-border-strong bg-surface p-0 text-text shadow-2xl shadow-black/60 backdrop:bg-black/60 backdrop:backdrop-blur-sm"
       >
         <form action={formAction} onReset={keepFieldsOnError(state)} className="flex flex-col">
           <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
             <div>
-              <h2 id={`${title}-titulo`} className="text-base font-semibold">
+              <h2 id={titleId} className="text-base font-semibold">
                 {title}
               </h2>
               {description && <p className="mt-0.5 text-xs text-faint">{description}</p>}

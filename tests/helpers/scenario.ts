@@ -13,7 +13,7 @@ export function createTestDb(): PrismaClient {
 
 export async function resetDatabase(db: PrismaClient) {
   await db.$executeRawUnsafe(
-    'TRUNCATE TABLE "base_avaliacoes", "base_sugestoes", "base_versoes", "base_artigo_tags", "base_artigo_prs", "base_artigo_impressoras", "base_artigo_modelos_impressora", "base_artigo_modelos_toner", "base_artigo_fabricantes", "base_artigos", "base_tags", "base_categorias", "base_tipos", "movimentacoes_estoque", "instalacoes_suprimento", "suprimento_eventos", "estoque_suprimentos", "compatibilidade_toner", "modelos_toner", "impressora_eventos", "manutencoes", "impressoras", "modelos_impressora", "fabricantes", "pr_eventos", "pr_comentarios", "prs", "usuarios", "setores", "prioridades", "categorias", "contador_prs" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "acesso_eventos", "acesso_segredos", "acessos", "acesso_categorias", "base_avaliacoes", "base_sugestoes", "base_versoes", "base_artigo_tags", "base_artigo_prs", "base_artigo_impressoras", "base_artigo_modelos_impressora", "base_artigo_modelos_toner", "base_artigo_fabricantes", "base_artigos", "base_tags", "base_categorias", "base_tipos", "movimentacoes_estoque", "instalacoes_suprimento", "suprimento_eventos", "estoque_suprimentos", "compatibilidade_toner", "modelos_toner", "impressora_eventos", "manutencoes", "impressoras", "modelos_impressora", "fabricantes", "pr_eventos", "pr_comentarios", "prs", "usuarios", "setores", "prioridades", "categorias", "contador_prs" RESTART IDENTITY CASCADE',
   );
 }
 
