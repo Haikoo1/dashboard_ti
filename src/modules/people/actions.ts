@@ -6,6 +6,7 @@
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
+import { requireLogin } from "@/modules/auth/require-login";
 import { CURRENT_USER_COOKIE, CURRENT_USER_MAX_AGE, getCurrentUser } from "./current-user";
 import { PeopleError } from "./domain";
 import { createSector, createUser, updateSector, updateUser } from "./service";
@@ -20,6 +21,7 @@ export type FormResult = {
 };
 
 export async function setCurrentUserAction(userId: number): Promise<FormResult> {
+  await requireLogin();
   const user = await db.user.findUnique({ where: { id: userId } });
   if (!user?.active) return { ok: false, message: "Usuário não encontrado ou inativo." };
   await rememberCurrentUser(user.id);

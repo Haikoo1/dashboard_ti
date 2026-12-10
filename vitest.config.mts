@@ -11,6 +11,7 @@ export default defineConfig({
     include: ["src/**/*.test.ts", "tests/**/*.test.ts"],
     // Prepara o banco de testes (aplica as migrações) uma vez, antes de tudo.
     globalSetup: ["tests/global-setup.ts"],
+    setupFiles: ["tests/setup-env.ts"],
     // Os testes de integração compartilham o banco de testes: rodam um arquivo por vez.
     fileParallelism: false,
     testTimeout: 30_000,

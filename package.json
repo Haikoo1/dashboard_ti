@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "login:senha": "tsx scripts/login-senha.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

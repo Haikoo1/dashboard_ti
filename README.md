@@ -16,10 +16,9 @@ com banco de dados próprio, e não depende de nenhum serviço na internet para 
 
 Os itens do menu marcados como "Em breve" ainda não existem.
 
-> **Atenção:** o sistema não tem login. Quem usa o computador pode escolher qualquer usuário. A escolha
-> serve para registrar quem fez cada ação, e não para proteger os dados. Não exponha o sistema na rede
-> nem na internet. Por isso o cofre de [Acessos](#acessos-cofre-de-senhas) ainda **não guarda senhas
-> verdadeiras**.
+> **Atenção:** o [login](#login) é um só, para o dono do sistema. Quem entrou pode escolher qualquer
+> usuário: a escolha serve para registrar quem fez cada ação, e não para separar permissões entre
+> pessoas. O cofre de [Acessos](#acessos-cofre-de-senhas) ainda **não guarda senhas verdadeiras**.
 
 ## Instalação
 
@@ -115,6 +114,37 @@ Enquanto não houver um administrador ativo, qualquer pessoa pode cadastrar. Dep
 O sistema não exclui usuários nem setores: você os desativa. Para trocar de usuário, use o seletor no
 canto superior direito.
 
+## Login
+
+O sistema tem um login único, para o dono. Para ligar, rode o comando abaixo, escolha um usuário e uma
+senha de pelo menos 12 caracteres:
+
+```powershell
+npm run login:senha
+```
+
+Cole no `.env` as três linhas que aparecerem (`LOGIN_USUARIO`, `LOGIN_SENHA_HASH` e `SESSAO_SEGREDO`) e
+reinicie o sistema. A senha não é gravada em lugar nenhum, só um resumo dela.
+
+- Em `npm run dev`, sem essas linhas o sistema abre sem pedir senha.
+- Em `npm start` ou numa hospedagem, sem essas linhas o sistema **não abre**.
+- A sessão dura sete dias. Para sair, use **Sair do sistema** no menu do usuário, no canto superior direito.
+- Esqueceu a senha? Rode o comando de novo e troque as três linhas. Quem estava conectado cai.
+- Depois de cinco senhas erradas, o endereço fica bloqueado por 15 minutos.
+
+## Hospedagem na Vercel
+
+A Vercel não alcança o banco do seu computador: crie um PostgreSQL na internet (Neon ou Supabase, por
+exemplo). Crie as tabelas nele, uma vez, trocando o endereço:
+
+```powershell
+$env:DATABASE_URL="endereço do banco na internet"; npx prisma migrate deploy; npm run db:seed; Remove-Item Env:DATABASE_URL
+```
+
+Depois, no projeto da Vercel, em **Settings → Environment Variables**, cadastre `DATABASE_URL`,
+`LOGIN_USUARIO`, `LOGIN_SENHA_HASH` e `SESSAO_SEGREDO`. Gere um login próprio para a hospedagem, com uma
+senha que você não use em outro lugar.
+
 ## Quer só conhecer? Use a demonstração
 
 A demonstração enche um banco separado com dados fictícios: usuários, milhares de chamados, impressoras e
@@ -155,8 +185,8 @@ Quando terminar:
 npm run db:down
 ```
 
-Para um uso mais rápido, sem o modo de desenvolvimento, gere a versão final uma vez e inicie com
-`npm start`:
+Para um uso mais rápido, sem o modo de desenvolvimento, configure o [login](#login), gere a versão
+final uma vez e inicie com `npm start`:
 
 ```powershell
 npm run build
@@ -361,8 +391,8 @@ cadastra fornecedores.
 
 Cada acesso tem nome, categoria, endereço, usuário, descrição, observações e, se for o caso, uma senha.
 
-> **Hoje o cofre não aceita senhas no banco real.** Como o sistema não tem login, qualquer pessoa no
-> computador poderia se passar por um administrador. No banco real dá para cadastrar tudo, menos a senha.
+> **Hoje o cofre não aceita senhas no banco real.** O login atual é um só e não identifica cada pessoa:
+> quem entrou pode se passar por qualquer usuário. No banco real dá para cadastrar tudo, menos a senha.
 > Guardar e mostrar senhas funciona só na demonstração, com dados inventados. Não cadastre credenciais
 > verdadeiras lá.
 
@@ -416,7 +446,8 @@ Next.js 16, React 19, TypeScript, Tailwind CSS 4, Prisma 7, PostgreSQL, Recharts
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | Inicia em modo de desenvolvimento |
-| `npm run build` / `npm start` | Gera e inicia a versão final |
+| `npm run build` / `npm start` | Gera e inicia a versão final (exige o login configurado) |
+| `npm run login:senha` | Gera as três linhas do login |
 | `npm run lint` | Confere o padrão do código |
 | `npm run typecheck` | Confere os tipos (rode depois do `build` em uma cópia nova) |
 | `npm test` | Roda os testes no banco `gestao_ti_test`, que é apagado a cada execução |

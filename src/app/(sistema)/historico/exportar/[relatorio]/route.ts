@@ -3,12 +3,14 @@
 // os comentários internos só aparecem nesses arquivos, nunca para solicitantes.
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { requireLogin } from "@/modules/auth/require-login";
 import { isDatabaseReachable } from "@/modules/dashboard/queries/shared";
 import { canAccessHistory } from "@/modules/history/domain/access";
 import { EXPORT_FORMATS, EXPORT_KINDS, buildReport, renderReport, type ExportFormat, type ExportKind } from "@/modules/history/export";
 import { getCurrentUser } from "@/modules/people/current-user";
 
 export async function GET(request: NextRequest, ctx: RouteContext<"/historico/exportar/[relatorio]">) {
+  await requireLogin();
   const { relatorio } = await ctx.params;
   if (!(EXPORT_KINDS as readonly string[]).includes(relatorio)) return text(404, "Relatório não encontrado.");
   const params = Object.fromEntries(request.nextUrl.searchParams);

@@ -1,5 +1,6 @@
 // Busca o usuário atual e a lista de usuários ativos para o seletor da barra superior.
 import { db } from "@/lib/db";
+import { loginConfig } from "@/modules/auth/domain/login";
 import { getCurrentUser } from "../current-user";
 import { listActiveUsers } from "../queries";
 import { Avatar, UserSwitcher } from "./user-switcher";
@@ -9,7 +10,13 @@ export async function CurrentUserMenu() {
   // Banco desligado: a página mostra a orientação; aqui só um marcador neutro.
   if (!data) return <Avatar name={null} />;
   const [current, users] = data;
-  return <UserSwitcher current={current && { id: current.id, name: current.name, role: current.role }} users={users} />;
+  return (
+    <UserSwitcher
+      current={current && { id: current.id, name: current.name, role: current.role }}
+      users={users}
+      canLogout={loginConfig().state === "on"}
+    />
+  );
 }
 
 export function CurrentUserMenuFallback() {

@@ -1,7 +1,7 @@
 // Trava de credenciais reais.
 //
-// O sistema ainda não tem autenticação: o "usuário atual" é um cookie que qualquer pessoa com
-// o navegador troca. Criptografar a senha no banco NÃO resolve isso, porque o servidor
+// O login do sistema é um só e não identifica cada pessoa: o "usuário atual" é um cookie que quem
+// entrou troca à vontade. Criptografar a senha no banco NÃO resolve isso, porque o servidor
 // decifraria a senha para quem se passasse por administrador. Por isso, enquanto a identidade
 // não for confiável, o banco REAL não guarda nem revela senhas. Demonstração e testes aceitam
 // só dados fictícios.

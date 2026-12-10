@@ -1,12 +1,13 @@
 "use client";
 
 // Seletor de "usuário atual" na barra superior.
-// Sem login: identifica quem faz cada ação, mas não impede a troca de usuário.
-import { ChevronDown, Settings, ShieldAlert, UserRound } from "lucide-react";
+// Identifica quem faz cada ação; não impede a troca de usuário.
+import { ChevronDown, LogOut, Settings, ShieldAlert, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { UserRole } from "@/generated/prisma/enums";
 import { cn } from "@/lib/cn";
+import { logoutAction } from "@/modules/auth/actions";
 import { setCurrentUserAction } from "../actions";
 import { ROLE_LABEL } from "../domain";
 import type { UserOption } from "../queries";
@@ -14,6 +15,8 @@ import type { UserOption } from "../queries";
 type Props = {
   current: { id: number; name: string; role: UserRole } | null;
   users: UserOption[];
+  /** Há login configurado: mostra o botão de sair. */
+  canLogout: boolean;
 };
 
 const GROUPS: { label: string; roles: UserRole[] }[] = [
@@ -21,7 +24,7 @@ const GROUPS: { label: string; roles: UserRole[] }[] = [
   { label: "Solicitantes", roles: ["SOLICITANTE"] },
 ];
 
-export function UserSwitcher({ current, users }: Props) {
+export function UserSwitcher({ current, users, canLogout }: Props) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +84,9 @@ export function UserSwitcher({ current, users }: Props) {
         >
           <p className="flex items-start gap-2 border-b border-border px-3.5 py-2.5 text-[11px] leading-snug text-faint">
             <ShieldAlert className="mt-px size-3.5 shrink-0 text-warning" aria-hidden />
-            Sem login: o usuário escolhido fica registrado nas ações, mas qualquer pessoa neste computador pode trocá-lo.
+            {canLogout
+              ? "O usuário escolhido fica registrado nas ações. Quem entrou no sistema pode trocá-lo."
+              : "Sem login: o usuário escolhido fica registrado nas ações, mas qualquer pessoa neste computador pode trocá-lo."}
           </p>
 
           {users.length === 0 ? (
@@ -137,6 +142,18 @@ export function UserSwitcher({ current, users }: Props) {
             <Settings className="size-3.5" aria-hidden />
             Gerenciar usuários e setores
           </Link>
+          {canLogout && (
+            <form action={logoutAction}>
+              <button
+                type="submit"
+                role="menuitem"
+                className="flex w-full items-center gap-2 border-t border-border px-3.5 py-2.5 text-left text-xs text-muted transition-colors hover:bg-surface-3 hover:text-text"
+              >
+                <LogOut className="size-3.5" aria-hidden />
+                Sair do sistema
+              </button>
+            </form>
+          )}
         </div>
       )}
     </div>
