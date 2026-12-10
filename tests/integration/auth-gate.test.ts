@@ -6,6 +6,7 @@ import * as access from "@/modules/access/actions";
 import * as auth from "@/modules/auth/actions";
 import { SESSION_COOKIE, createSessionToken, hashPassword, loginConfig } from "@/modules/auth/domain/login";
 import * as knowledge from "@/modules/knowledge/actions";
+import * as notifications from "@/modules/notifications/actions";
 import * as people from "@/modules/people/actions";
 import * as printers from "@/modules/printers/actions";
 import * as supplies from "@/modules/supplies/actions";
@@ -166,7 +167,7 @@ describe("entrar e sair", () => {
 });
 
 describe("sem sessão, nenhuma Server Action funciona", () => {
-  const modules = { access, knowledge, people, printers, supplies, tickets };
+  const modules = { access, knowledge, notifications, people, printers, supplies, tickets };
   const actions = Object.entries(modules).flatMap(([moduleName, module]) =>
     Object.entries(module)
       .filter(([, value]) => typeof value === "function")

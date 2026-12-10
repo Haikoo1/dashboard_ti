@@ -2,7 +2,7 @@
 
 import { Suspense, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { Bell, Menu, Search } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import { findNavItem } from "@/config/navigation";
 
 type TopbarProps = {
@@ -12,16 +12,18 @@ type TopbarProps = {
   date: ReactNode;
   /** Faixa do modo demonstração (fica fixa junto com a barra). */
   banner: ReactNode;
+  /** Sino de notificações (a contagem vem do servidor). */
+  notifications: ReactNode;
   /** Seletor do usuário atual (renderizado no servidor). */
   profile: ReactNode;
 };
 
 /**
  * Barra superior: título da página, data, pesquisa, notificações e usuário atual.
- * Pesquisa e notificações ainda são apenas estrutura visual; ficam
- * identificados como indisponíveis e não exibem dados inventados.
+ * A pesquisa ainda é apenas estrutura visual; fica identificada como
+ * indisponível e não exibe dados inventados.
  */
-export function Topbar({ onOpenMenu, menuOpen, date, banner, profile }: TopbarProps) {
+export function Topbar({ onOpenMenu, menuOpen, date, banner, notifications, profile }: TopbarProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur-md">
       {banner}
@@ -64,10 +66,7 @@ export function Topbar({ onOpenMenu, menuOpen, date, banner, profile }: TopbarPr
             <Search className="size-[18px]" />
           </IconButton>
 
-          {/* Notificações (estrutura visual, sem contagem fictícia) */}
-          <IconButton label="Notificações (disponível em breve)">
-            <Bell className="size-[18px]" />
-          </IconButton>
+          {notifications}
 
           <span aria-hidden className="mx-1 hidden h-6 w-px bg-border sm:block" />
 
@@ -81,7 +80,10 @@ export function Topbar({ onOpenMenu, menuOpen, date, banner, profile }: TopbarPr
 
 /** Título da página, conforme o item do menu do endereço atual. */
 function PageTitle() {
-  const item = findNavItem(usePathname());
+  const pathname = usePathname();
+  // Notificações não está no menu lateral: chega pelo sino.
+  if (pathname === "/notificacoes") return <PageTitleText title="Notificações" />;
+  const item = findNavItem(pathname);
   return <PageTitleText title={item?.pageTitle ?? item?.label ?? "Gestão de TI"} />;
 }
 

@@ -13,6 +13,7 @@ com banco de dados próprio, e não depende de nenhum serviço na internet para 
 | Impressoras | Manter o cadastro dos equipamentos, manutenções e chamados de cada um |
 | Toners | Controlar modelos, estoque, movimentações e trocas nas impressoras |
 | Acessos | Cadastrar os acessos da equipe (endereço, usuário e senha cifrada) e ver quem consultou cada um |
+| Notificações | Ser avisado de chamado atrasado, toner acabando e manutenção parada |
 
 Os itens do menu marcados como "Em breve" ainda não existem.
 
@@ -384,8 +385,9 @@ sistema mostra o rendimento estimado pelo fabricante e o intervalo entre trocas.
 | Consumo elevado | Últimos 30 dias acima de 1,5 vez a média dos 90 anteriores, com 3 unidades ou mais, se já havia registro antes |
 | Movimentação frequente | 10 ou mais movimentações em 30 dias |
 
-Os alertas aparecem na tela. O sistema não envia e-mail nem outras notificações, e não faz compras nem
-cadastra fornecedores.
+Os alertas aparecem na tela. "Sem estoque" e "Abaixo do mínimo" também viram
+[notificações](#notificações). O sistema não envia e-mail nem mensagens, e não faz compras nem cadastra
+fornecedores.
 
 ### Acessos (cofre de senhas)
 
@@ -429,6 +431,22 @@ variável e a antiga em `ACESSOS_CHAVE_ANTERIORES` (nos outros ambientes, `ACESS
 `ACESSOS_CHAVE_TESTE_ANTERIORES`). As senhas antigas continuam abrindo com a chave antiga até serem salvas
 de novo, uma por uma. O `npm run db:check` mostra quantas chaves estão em uso: só apague a antiga quando
 aparecer 1.
+
+### Notificações
+
+O sino no topo mostra quantos avisos ainda não foram lidos. Os avisos aparecem só dentro do sistema: nada
+é enviado por e-mail ou mensagem.
+
+| Aviso | Quando aparece |
+|---|---|
+| PR atrasado | Um chamado em aberto passa do prazo |
+| Toner sem estoque | O saldo de um modelo ativo chega a zero |
+| Toner baixo | O saldo de um modelo ativo fica igual ou menor que o mínimo |
+| Manutenção parada | Uma manutenção fica aberta há mais de 7 dias |
+
+Quando o problema é resolvido, o aviso sai das **Abertas** e vai para o **Histórico**. Em **Preferências**
+dá para desligar um tipo de aviso: ele só fica escondido, e volta como estava se você religar. Com o
+sistema aberto, o número do sino se atualiza a cada 2 minutos.
 
 ## Para quem vai mexer no código
 

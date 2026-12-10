@@ -1153,3 +1153,41 @@ model AccessEvent {
   @@index([actorId, createdAt])
   @@map("acesso_eventos")
 }
+
+// ---------------------------------------------------------------------------
+// Notificações internas
+// ---------------------------------------------------------------------------
+
+enum NotificationKind {
+  PR_ATRASADO
+  TONER_SEM_ESTOQUE
+  TONER_BAIXO
+  MANUTENCAO_PARADA
+
+  @@map("tipo_notificacao")
+}
+
+/// Só o notifications/service grava. Encerrada não é apagada: fica no histórico.
+/// O índice único de "chave" em aberto está na migration (o Prisma não o expressa).
+model Notification {
+  id         Int              @id @default(autoincrement())
+  kind       NotificationKind @map("tipo")
+  key        String           @map("chave") @db.VarChar(60)
+  title      String           @map("titulo") @db.VarChar(200)
+  detail     String           @map("detalhe") @db.VarChar(300)
+  href       String           @map("link") @db.VarChar(200)
+  createdAt  DateTime         @default(now()) @map("criada_em") @db.Timestamptz(3)
+  readAt     DateTime?        @map("lida_em") @db.Timestamptz(3)
+  resolvedAt DateTime?        @map("resolvida_em") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("notificacoes")
+}
+
+/// Uma linha para cada tipo de aviso desligado nas preferências (sem linha = ligado).
+model NotificationMute {
+  kind    NotificationKind @id @map("tipo")
+  mutedAt DateTime         @default(now()) @map("desativada_em") @db.Timestamptz(3)
+
+  @@map("notificacoes_desativadas")
+}
