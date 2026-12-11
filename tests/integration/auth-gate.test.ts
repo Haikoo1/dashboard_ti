@@ -1,5 +1,6 @@
 // A porta de entrada: o proxy, o login/logout e TODAS as Server Actions.
 // O banco é substituído por um objeto que acusa qualquer uso: sem sessão, nada pode tocá-lo.
+import { readFileSync, readdirSync } from "node:fs";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as access from "@/modules/access/actions";
@@ -77,6 +78,17 @@ beforeEach(() => {
   configure();
 });
 afterEach(() => vi.unstubAllEnvs());
+
+// O proxy deixa passar envios para /login, então cada ação precisa conferir a sessão sozinha.
+// Um arquivo novo com "use server" tem de ser incluído nos testes abaixo.
+it("todas as Server Actions do projeto são conferidas aqui", () => {
+  const found = readdirSync("src", { recursive: true, encoding: "utf8" })
+    .map((file) => file.replaceAll("\\", "/"))
+    .filter((file) => /\.tsx?$/.test(file) && !file.startsWith("generated/"))
+    .filter((file) => /^\s*["']use server["']/m.test(readFileSync(`src/${file}`, "utf8")));
+  const covered = ["access", "auth", "knowledge", "notifications", "people", "printers", "supplies", "tickets"];
+  expect(found.sort()).toEqual(covered.map((name) => `modules/${name}/actions.ts`));
+});
 
 describe("proxy", () => {
   const request = (path: string, init: { method?: string; token?: string } = {}) =>

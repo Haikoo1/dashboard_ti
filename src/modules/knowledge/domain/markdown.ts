@@ -30,8 +30,9 @@ export type Heading = { id: string; level: 2 | 3 | 4; text: string };
 
 /** Endereço seguro para link: http, https, mailto ou interno ("/..."). Caso contrário, null. */
 export function safeLinkUrl(url: string): string | null {
-  if (url.startsWith("/") && !url.startsWith("//")) return url;
   try {
+    // Interno: o navegador precisa continuar no mesmo site ("//x" e "/\x" levam para outro).
+    if (url.startsWith("/")) return new URL(url, "http://interno.invalid").host === "interno.invalid" ? url : null;
     const parsed = new URL(url);
     return ["http:", "https:", "mailto:"].includes(parsed.protocol) ? parsed.href : null;
   } catch {

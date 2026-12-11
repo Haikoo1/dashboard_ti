@@ -6,6 +6,7 @@ import {
   gate,
   hashPassword,
   isValidSessionToken,
+  limiterKey,
   loginConfig,
   verifyPassword,
 } from "./login";
@@ -112,5 +113,24 @@ describe("limite de tentativas", () => {
     for (let i = 0; i < 5; i++) limiter.fail("a", 0);
     limiter.reset("a");
     expect(limiter.blocked("a", 0)).toBe(false);
+  });
+});
+
+describe("freio de tentativas contra quem troca de endereço", () => {
+  it("endereços IPv6 do mesmo bloco contam como um só", () => {
+    expect(limiterKey("2001:db8:1:2::1")).toBe(limiterKey("2001:0DB8:0001:0002:ffff:ffff:ffff:ffff"));
+    expect(limiterKey("2001:db8:1:3::1")).not.toBe(limiterKey("2001:db8:1:2::1"));
+    expect(limiterKey("2001:db8::1")).toBe(limiterKey("2001:db8:0:0:9::"));
+    expect(limiterKey("203.0.113.7")).toBe("203.0.113.7");
+    expect(limiterKey("::ffff:203.0.113.7")).toBe("::ffff:203.0.113.7");
+    expect(limiterKey("local")).toBe("local");
+  });
+
+  it("lotar a memória do freio não solta quem acabou de ser bloqueado", () => {
+    const limiter = attemptLimiter();
+    for (let i = 0; i < 999; i++) limiter.fail(`antigo-${i}`, 0);
+    for (let i = 0; i < 5; i++) limiter.fail("atacante", 0);
+    limiter.fail("novo", 0);
+    expect(limiter.blocked("atacante", 0)).toBe(true);
   });
 });

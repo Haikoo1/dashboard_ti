@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { extractHeadings, inlineText, parseInline, parseMarkdown, safeImageUrl, safeLinkUrl } from "./markdown";
 
 describe("endereços seguros", () => {
+  it("recusa caminho que o navegador levaria para outro site", () => {
+    for (const bad of ["/\\evil.com", "/\t/evil.com", "/\n/evil.com", "//"]) expect(safeLinkUrl(bad)).toBeNull();
+    expect(safeLinkUrl("/base-conhecimento/artigos/x#secao")).toBe("/base-conhecimento/artigos/x#secao");
+  });
+
   it("aceita http, https, mailto e interno; recusa o resto", () => {
     expect(safeLinkUrl("https://exemplo.com/a?b=1")).toBe("https://exemplo.com/a?b=1");
     expect(safeLinkUrl("mailto:ti@empresa.com")).toBe("mailto:ti@empresa.com");

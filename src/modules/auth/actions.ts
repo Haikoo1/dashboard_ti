@@ -2,7 +2,7 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { SESSION_COOKIE, SESSION_MAX_AGE, attemptLimiter, createSessionToken, loginConfig, verifyPassword } from "./domain/login";
+import { SESSION_COOKIE, SESSION_MAX_AGE, attemptLimiter, createSessionToken, limiterKey, loginConfig, verifyPassword } from "./domain/login";
 
 export type LoginResult = { message: string };
 
@@ -13,7 +13,8 @@ export async function loginAction(_prev: LoginResult | null, form: FormData): Pr
   const config = loginConfig();
   if (config.state !== "on") return { message: "O login não está configurado neste ambiente." };
 
-  const address = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "local";
+  // Na Vercel este cabeçalho é escrito por ela mesma, então quem acessa não consegue falsificar.
+  const address = limiterKey((await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "local");
   if (limiter.blocked(address)) return { message: "Muitas tentativas. Aguarde 15 minutos e tente de novo." };
 
   const user = String(form.get("user") ?? "").trim();

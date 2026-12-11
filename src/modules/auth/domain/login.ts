@@ -77,6 +77,20 @@ const MAX_FAILURES = 5;
 const FAILURE_WINDOW_MS = 15 * 60_000;
 const MAX_TRACKED = 1000;
 
+/** Em IPv6 uma só pessoa tem um bloco inteiro de endereços (/64): o freio conta o bloco. */
+export function limiterKey(address: string): string {
+  // Sem ":" é IPv4; com "." é um IPv4 escrito no formato IPv6.
+  if (!address.includes(":") || address.includes(".")) return address;
+  const [head, tail] = address.toLowerCase().split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const zeros = tail === undefined ? [] : Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0");
+  return [...left, ...zeros, ...right]
+    .slice(0, 4)
+    .map((group) => group.replace(/^0+(?=.)/, ""))
+    .join(":");
+}
+
 /**
  * Freio contra adivinhação de senha, por endereço de rede. Vive na memória do processo: em
  * hospedagem com várias instâncias ele é só um freio parcial; a proteção principal é a senha longa.
@@ -93,7 +107,9 @@ export function attemptLimiter() {
       const entry = active(key, now);
       if (entry) entry.count++;
       else {
-        if (failures.size >= MAX_TRACKED) failures.clear();
+        failures.delete(key); // reinsere no fim: o Map guarda a ordem de entrada
+        // Memória cheia: sai só o registro mais antigo. Esvaziar tudo soltaria quem está bloqueado.
+        if (failures.size >= MAX_TRACKED) failures.delete(failures.keys().next().value!);
         failures.set(key, { count: 1, until: now + FAILURE_WINDOW_MS });
       }
     },
