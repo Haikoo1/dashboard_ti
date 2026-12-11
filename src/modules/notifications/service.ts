@@ -37,14 +37,10 @@ async function loadFacts(db: Tx, now: Date): Promise<Facts> {
 
 export async function syncNotifications(db: PrismaClient, now = new Date()): Promise<void> {
   // Tudo ou nada, e uma de cada vez: uma tela com leitura mais antiga não encerra o que outra acabou de criar.
-  await db.$transaction(
-    async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${SYNC_LOCK}::bigint)`;
-      await mirror(tx, now);
-    },
-    // Banco na internet pode demorar para acordar: mais folga que o padrão (2 s e 5 s).
-    { maxWait: 5_000, timeout: 10_000 },
-  );
+  await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${SYNC_LOCK}::bigint)`;
+    await mirror(tx, now);
+  });
 }
 
 async function mirror(db: Tx, now: Date): Promise<void> {

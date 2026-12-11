@@ -17,7 +17,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/historico/ex
   const format = params.formato;
   if (!(EXPORT_FORMATS as readonly string[]).includes(format)) return text(400, "Formato inválido: use formato=xlsx ou formato=pdf.");
 
-  if (!(await isDatabaseReachable(db))) return text(503, "O banco de dados está desligado. Rode npm run db:up e tente novamente.");
+  if (!(await isDatabaseReachable(db))) return text(503, "O banco de dados não respondeu. Tente novamente em alguns instantes.");
   const viewer = await getCurrentUser();
   if (!viewer || !canAccessHistory(viewer)) {
     return text(403, "Exportação restrita à equipe de TI. Escolha um técnico ou administrador como usuário atual.");

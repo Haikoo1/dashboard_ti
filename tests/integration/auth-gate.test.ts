@@ -100,6 +100,15 @@ describe("proxy", () => {
     expect(passes(response)).toBe(false);
   });
 
+  it("envio feito pelo sistema com sessão vencida é recusado e manda o navegador para o login", () => {
+    const action = new NextRequest("http://localhost:3000/dashboard", { method: "POST", headers: { "next-action": "abc123" } });
+    const response = proxy(action);
+    expect(response.status).toBe(401);
+    expect(passes(response)).toBe(false);
+    expect(response.headers.get("x-action-redirect")).toBe("/login;replace");
+    expect(proxy(request("/dashboard", { method: "POST" })).headers.get("x-action-redirect")).toBeNull();
+  });
+
   it("a tela de login é pública", () => {
     expect(passes(proxy(request("/login")))).toBe(true);
     expect(passes(proxy(request("/login", { method: "POST" })))).toBe(true);
@@ -183,6 +192,11 @@ describe("sem sessão, nenhuma Server Action funciona", () => {
     expect(state.read).toContain(SESSION_COOKIE);
     expect(state.dbUsed).toEqual([]);
     expect(result).not.toMatchObject({ ok: true });
+  });
+
+  // No cofre as ações têm try/catch: o redirecionamento não pode virar "não foi possível salvar".
+  it.each(actions.filter(([name]) => name.startsWith("access.")))("%s manda para o login", async (_name, action) => {
+    await expect(action(1, form({ id: "1" }))).rejects.toEqual(isRedirectTo("/login"));
   });
 
   it("a exportação de relatórios também", async () => {

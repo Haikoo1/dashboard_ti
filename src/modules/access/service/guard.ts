@@ -19,7 +19,7 @@ export function toAccessError(e: unknown): AccessError {
       console.error("[acessos] falha ao abrir a senha guardada", { name: e.name, code: e.code });
       return new AccessError("FALHA_COFRE", "Não foi possível abrir a senha guardada. Se a chave do cofre mudou, avise a TI.");
     }
-    return new AccessError("COFRE_FECHADO", "A chave do cofre está ausente ou inválida neste ambiente. Confira o arquivo .env.");
+    return new AccessError("COFRE_FECHADO", "A chave do cofre está ausente ou inválida neste ambiente. Confira as variáveis de ambiente.");
   }
   if (e instanceof Prisma.PrismaClientKnownRequestError) {
     if (e.code === "P2002") return new AccessError("DUPLICADO", "Já existe um registro igual.");

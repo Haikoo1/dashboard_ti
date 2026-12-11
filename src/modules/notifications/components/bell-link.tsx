@@ -23,7 +23,7 @@ export function BellLink({ snapshot }: { snapshot: BellSnapshot }) {
     const check = async () => {
       if (document.visibilityState !== "visible" || Date.now() - last < MIN_GAP_MS) return;
       last = Date.now();
-      // Sem rede ou sessão vencida: mantém o último número.
+      // Sem rede: mantém o último número. Com a sessão vencida, o proxy leva a página para o login.
       const unread = await unreadCountAction().catch(() => null);
       if (unread !== null) setState((previous) => ({ unread, at: previous.at }));
     };

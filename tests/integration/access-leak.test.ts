@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({ userId: 0, failWith: null as string | null }))
 vi.mock("next/cache", () => ({ refresh: () => undefined }));
 vi.mock("next/server", () => ({ connection: async () => undefined }));
 vi.mock("next/navigation", () => ({
+  unstable_rethrow: () => undefined,
   redirect: (url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`);
   },

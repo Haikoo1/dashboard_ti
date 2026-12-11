@@ -10,7 +10,7 @@
 //   revalidate: a resposta não pode carregar uma página renderizada nem ser reaproveitada.
 // - Nada aqui usa `use cache`.
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import type { ActionResult } from "@/components/ui/form-dialog";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/modules/people/current-user";
@@ -103,6 +103,7 @@ async function run(form: FormData, operation: (actorId: number, values: Values) 
     refresh();
     return { ok: true, message };
   } catch (e) {
+    unstable_rethrow(e); // o redirecionamento para o login precisa passar
     if (e instanceof AccessError) {
       if (e.code === "CONFLITO") refresh();
       return { ok: false, message: e.message, field: e.field, values: echo };
@@ -128,6 +129,7 @@ export async function revealSecretAction(accessId: number): Promise<RevealResult
     const { secret } = await revealSecret(db, actor.id, { id: accessId });
     return { ok: true, secret };
   } catch (e) {
+    unstable_rethrow(e); // o redirecionamento para o login precisa passar
     if (e instanceof AccessError) return { ok: false, message: e.message };
     logFailure(e);
     return { ok: false, message: "Não foi possível abrir a senha. Tente novamente." };
@@ -142,6 +144,7 @@ export async function copySecretAction(accessId: number): Promise<CopyResult> {
     await recordSecretCopy(db, actor.id, { id: accessId });
     return { ok: true, message: "Cópia registrada." };
   } catch (e) {
+    unstable_rethrow(e); // o redirecionamento para o login precisa passar
     if (e instanceof AccessError) return { ok: false, message: e.message };
     logFailure(e);
     return { ok: false, message: "Não foi possível registrar a cópia." };

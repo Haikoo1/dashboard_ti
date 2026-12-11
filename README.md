@@ -135,16 +135,37 @@ reinicie o sistema. A senha não é gravada em lugar nenhum, só um resumo dela.
 
 ## Hospedagem na Vercel
 
-A Vercel não alcança o banco do seu computador: crie um PostgreSQL na internet (Neon ou Supabase, por
-exemplo). Crie as tabelas nele, uma vez, trocando o endereço:
+A Vercel não alcança o banco do seu computador: crie um PostgreSQL na internet (o [Neon](https://neon.tech),
+por exemplo). O Neon mostra dois endereços do mesmo banco:
+
+| Endereço | Como reconhecer | Onde usar |
+| --- | --- | --- |
+| direto | sem `-pooler` no nome | no seu computador, para criar e atualizar as tabelas |
+| com pool | com `-pooler` no nome | na Vercel, em `DATABASE_URL` |
+
+Crie as tabelas, uma vez, com o endereço **direto**:
 
 ```powershell
-$env:DATABASE_URL="endereço do banco na internet"; npx prisma migrate deploy; npm run db:seed; Remove-Item Env:DATABASE_URL
+& {
+  $env:DATABASE_URL = Read-Host "Cole o endereço direto do banco na internet"
+  if (-not $env:DATABASE_URL) { return }
+  try {
+    npx prisma migrate deploy
+    if ($LASTEXITCODE -eq 0) { npm run db:seed }
+  } finally {
+    Remove-Item Env:DATABASE_URL
+  }
+}
 ```
 
-Depois, no projeto da Vercel, em **Settings → Environment Variables**, cadastre `DATABASE_URL`,
-`LOGIN_USUARIO`, `LOGIN_SENHA_HASH` e `SESSAO_SEGREDO`. Gere um login próprio para a hospedagem, com uma
-senha que você não use em outro lugar.
+O comando pergunta o endereço (assim a senha não fica no histórico do terminal) e o esquece no final,
+mesmo se algo falhar. Se o endereço terminar com `sslmode=require`, pode trocar por `sslmode=verify-full`
+para evitar um aviso nos registros. Repita o comando quando uma atualização do sistema trouxer tabelas
+novas. A Vercel nunca altera o banco sozinha.
+
+Depois, no projeto da Vercel, em **Settings → Environment Variables**, cadastre `DATABASE_URL` (o endereço
+**com pool**), `LOGIN_USUARIO`, `LOGIN_SENHA_HASH` e `SESSAO_SEGREDO`. Gere um login próprio para a
+hospedagem, com uma senha que você não use em outro lugar.
 
 ## Quer só conhecer? Use a demonstração
 

@@ -42,7 +42,7 @@ export async function DashboardView({ searchParams }: { searchParams: SearchPara
     return (
       <>
         <Heading subtitle="Nenhum dado para exibir" />
-        <DashboardEmpty demoAvailable={getDataMode() === "real"} />
+        <DashboardEmpty demoAvailable={getDataMode() === "real" && process.env.NODE_ENV !== "production"} />
         <Suspense fallback={null}>
           <PrintersDashboardCard now={now} />
           <SuppliesDashboardCard now={now} />

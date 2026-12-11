@@ -9,6 +9,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
 import { getDataMode, type DataMode } from "@/lib/data-mode";
+import { poolConfig } from "@/lib/db-pool";
 
 export { getDataMode, type DataMode };
 
@@ -21,7 +22,9 @@ function getConnectionString(mode: DataMode): string {
 
 export function createPrismaClient(connectionString: string): PrismaClient {
   return new PrismaClient({
-    adapter: new PrismaPg({ connectionString }),
+    adapter: new PrismaPg(poolConfig(connectionString)),
+    // O banco online pode demorar para acordar: mais folga que o padrão (2 s para começar, 5 s para terminar).
+    transactionOptions: { maxWait: 10_000, timeout: 15_000 },
     // Cofre de acessos: a senha cifrada NUNCA vem por padrão (nem em include, nem em findMany sem
     // select, nem pela relação). Só quem pede `select: { encrypted: true }` a recebe: o service que revela.
     omit: { accessSecret: { encrypted: true } },

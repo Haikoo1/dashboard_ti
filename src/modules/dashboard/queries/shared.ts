@@ -7,6 +7,7 @@
 //
 // Pré-requisito (a ser garantido pelo futuro módulo de PRs): toda mudança de
 // status ou de responsável gera o evento correspondente em pr_eventos.
+import { connection } from "next/server";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 
 export type Db = PrismaClient;
@@ -83,6 +84,9 @@ export async function hasTicketsBefore(db: Db, instant: Date): Promise<boolean> 
  * tela de erro genérica) quando o banco do projeto está desligado.
  */
 export async function isDatabaseReachable(db: Db): Promise<boolean> {
+  // As páginas chamam isto antes de qualquer consulta: com connection(), o build não toca no banco.
+  // Fica fora do try para o Next poder interromper a pré-renderização.
+  await connection();
   try {
     await db.$queryRaw`SELECT 1`;
     return true;

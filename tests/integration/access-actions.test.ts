@@ -13,6 +13,7 @@ vi.hoisted(() => {
 const state = vi.hoisted(() => ({ userId: 0, failWith: null as string | null, refresh: vi.fn(), redirect: vi.fn() }));
 vi.mock("next/cache", () => ({ refresh: state.refresh }));
 vi.mock("next/navigation", () => ({
+  unstable_rethrow: () => undefined,
   redirect: (url: string) => {
     state.redirect(url);
     throw new Error(`NEXT_REDIRECT ${url}`);
