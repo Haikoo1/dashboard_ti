@@ -1,7 +1,7 @@
 // Relatório → planilha Excel (.xlsx), com exceljs.
 // Primeira planilha: identificação (relatório, geração, período, filtros) e os
 // indicadores. Cada tabela vira uma planilha com cabeçalho fixo e filtro
-// automático. Datas são datas de verdade (no horário de Brasília), números são
+// automático. Datas são datas de verdade (no horário do sistema), números são
 // números: dá para filtrar, ordenar e calcular no Excel.
 import ExcelJS from "exceljs";
 import { zonedWallClock } from "@/lib/time-zone";
@@ -102,7 +102,7 @@ function addTableSheet(wb: ExcelJS.Workbook, section: TableSection, used: Set<st
   }
 }
 
-/** Valor da célula: datas no horário de Brasília; percentuais como fração (formato %). */
+/** Valor da célula: datas no horário do sistema; percentuais como fração (formato %). */
 function toCell(value: CellValue, type: ColumnType): ExcelJS.CellValue {
   if (value === null || value === undefined) return null;
   if (value instanceof Date) return zonedWallClock(value);

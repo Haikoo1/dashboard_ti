@@ -131,7 +131,9 @@ reinicie o sistema. A senha não é gravada em lugar nenhum, só um resumo dela.
 - Em `npm start` ou numa hospedagem, sem essas linhas o sistema **não abre**.
 - A sessão dura sete dias. Para sair, use **Sair do sistema** no menu do usuário, no canto superior direito.
 - Esqueceu a senha? Rode o comando de novo e troque as três linhas. Quem estava conectado cai.
-- Depois de cinco senhas erradas, o endereço fica bloqueado por 15 minutos.
+- Depois de cinco senhas erradas, o endereço fica bloqueado por 15 minutos. Na Vercel esse bloqueio é parcial
+  (a contagem se perde quando o servidor reinicia): crie também uma regra de limite para `/login` no
+  **Firewall** do projeto.
 
 ## Hospedagem na Vercel
 
@@ -160,12 +162,25 @@ Crie as tabelas, uma vez, com o endereço **direto**:
 
 O comando pergunta o endereço (assim a senha não fica no histórico do terminal) e o esquece no final,
 mesmo se algo falhar. Se o endereço terminar com `sslmode=require`, pode trocar por `sslmode=verify-full`
-para evitar um aviso nos registros. Repita o comando quando uma atualização do sistema trouxer tabelas
-novas. A Vercel nunca altera o banco sozinha.
+para evitar um aviso nos registros.
 
-Depois, no projeto da Vercel, em **Settings → Environment Variables**, cadastre `DATABASE_URL` (o endereço
-**com pool**), `LOGIN_USUARIO`, `LOGIN_SENHA_HASH` e `SESSAO_SEGREDO`. Gere um login próprio para a
-hospedagem, com uma senha que você não use em outro lugar.
+Ao importar o repositório na Vercel, cadastre estas variáveis **antes do primeiro deploy** (sem
+`DATABASE_URL` a instalação falha):
+
+- `DATABASE_URL`: o endereço **com pool**;
+- `LOGIN_USUARIO`, `LOGIN_SENHA_HASH` e `SESSAO_SEGREDO`: gere um login próprio para a hospedagem, com uma
+  senha que você não use em outro lugar.
+
+Marque essas variáveis só para **Production**, para que um teste em outro branch não grave no seu banco. Se
+quiser testar um Preview, crie um branch separado no Neon e use o endereço dele em Preview. Uma variável
+alterada em **Settings → Environment Variables** só vale depois de um novo deploy (**Redeploy**).
+
+Escolha a mesma região para o banco e para as funções da Vercel (por exemplo, São Paulo no Neon e `gru1` na
+Vercel). Regiões distantes deixam as páginas lentas.
+
+Quando uma atualização do sistema trouxer tabelas novas, faça um backup, rode o comando das tabelas e só
+**depois** envie o código ao GitHub: o envio para a `main` publica na hora. A Vercel nunca altera o banco
+sozinha.
 
 ## Quer só conhecer? Use a demonstração
 
@@ -309,7 +324,7 @@ Cada chamado recebe um número no formato `PR-AAAA-NNNN`, que recomeça a cada a
 Os cartões, alertas, atividades e técnicos levam à listagem já filtrada. Você escolhe o período (7, 30
 ou 90 dias, este ano ou personalizado), e a escolha fica no endereço (`/dashboard?periodo=90d&agrupar=mes`).
 
-- Todas as datas seguem o horário de Brasília.
+- Todas as datas seguem o horário de Cuiabá (UTC−4).
 - Registrados e concluídos contam o que aconteceu dentro do período. Abertos, em andamento, pendentes e
   atrasados mostram a situação no fim dele. Para períodos passados, esses cartões não abrem a listagem.
 - A comparação usa o período anterior de mesma duração. Sem dados antes, aparece "Sem base de comparação".

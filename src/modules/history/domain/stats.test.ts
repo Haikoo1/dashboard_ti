@@ -17,17 +17,17 @@ describe("período das estatísticas", () => {
 
   it("30/90 dias e ano usam o cálculo do Dashboard; 6 e 12 meses, últimos N dias", () => {
     const w = (q: Record<string, string>) => resolveStatsPeriod(parseStatsFilters(q).filters, NOW).window;
-    expect(iso(w({ periodo: "30d" }).start)).toBe("2026-02-17T03:00:00.000Z");
-    expect(iso(w({ periodo: "ano" }).start)).toBe("2026-01-01T03:00:00.000Z");
-    expect(iso(w({ periodo: "6m" }).start)).toBe("2025-09-18T03:00:00.000Z"); // 182 dias, contando hoje
-    expect(iso(w({ periodo: "12m" }).start)).toBe("2025-03-19T03:00:00.000Z"); // 365 dias
+    expect(iso(w({ periodo: "30d" }).start)).toBe("2026-02-17T04:00:00.000Z");
+    expect(iso(w({ periodo: "ano" }).start)).toBe("2026-01-01T04:00:00.000Z");
+    expect(iso(w({ periodo: "6m" }).start)).toBe("2025-09-18T04:00:00.000Z"); // 182 dias, contando hoje
+    expect(iso(w({ periodo: "12m" }).start)).toBe("2025-03-19T04:00:00.000Z"); // 365 dias
     expect(w({}).end).toBe(NOW);
   });
 
   it("personalizado: dias inteiros; inválido volta para 12 meses com o motivo", () => {
     const ok = resolveStatsPeriod(parseStatsFilters({ periodo: "personalizado", de: "2026-01-01", ate: "2026-01-31" }).filters, NOW);
     expect(ok.error).toBeNull();
-    expect([iso(ok.window.start), iso(ok.window.end)]).toEqual(["2026-01-01T03:00:00.000Z", "2026-02-01T03:00:00.000Z"]);
+    expect([iso(ok.window.start), iso(ok.window.end)]).toEqual(["2026-01-01T04:00:00.000Z", "2026-02-01T04:00:00.000Z"]);
     const future = resolveStatsPeriod(parseStatsFilters({ periodo: "personalizado", de: "2026-03-01", ate: "2026-04-01" }).filters, NOW);
     expect(future.error).toMatch(/futuro.*12 meses/);
     const missing = resolveStatsPeriod(parseStatsFilters({ periodo: "personalizado" }).filters, NOW);
@@ -48,27 +48,27 @@ describe("janelas da comparação", () => {
 
   it("mês, trimestre e ano: mesmo tempo decorrido no período anterior", () => {
     const m = cmp({});
-    expect([iso(m.current.start), iso(m.current.end)]).toEqual(["2026-03-01T03:00:00.000Z", iso(NOW)]);
+    expect([iso(m.current.start), iso(m.current.end)]).toEqual(["2026-03-01T04:00:00.000Z", iso(NOW)]);
     // 17 dias e 12h depois de 01/02: 18/02 12h.
-    expect([iso(m.previous.start), iso(m.previous.end)]).toEqual(["2026-02-01T03:00:00.000Z", "2026-02-18T15:00:00.000Z"]);
+    expect([iso(m.previous.start), iso(m.previous.end)]).toEqual(["2026-02-01T04:00:00.000Z", "2026-02-18T15:00:00.000Z"]);
     const q = cmp({ comparar: "trimestre" });
-    expect([iso(q.current.start), iso(q.previous.start)]).toEqual(["2026-01-01T03:00:00.000Z", "2025-10-01T03:00:00.000Z"]);
+    expect([iso(q.current.start), iso(q.previous.start)]).toEqual(["2026-01-01T04:00:00.000Z", "2025-10-01T04:00:00.000Z"]);
     const y = cmp({ comparar: "ano" });
-    expect(iso(y.previous.start)).toBe("2025-01-01T03:00:00.000Z");
+    expect(iso(y.previous.start)).toBe("2025-01-01T04:00:00.000Z");
   });
 
   it("janeiro compara com dezembro do ano anterior", () => {
     const jan = cmp({}, new Date("2026-01-10T15:00:00Z"));
-    expect(iso(jan.previous.start)).toBe("2025-12-01T03:00:00.000Z");
+    expect(iso(jan.previous.start)).toBe("2025-12-01T04:00:00.000Z");
   });
 
   it("personalizado: dois períodos livres; incompleto volta para mês × mês anterior", () => {
     const ok = cmp({ comparar: "personalizado", a_de: "2026-02-01", a_ate: "2026-02-28", b_de: "2025-02-01", b_ate: "2025-02-28" });
     expect(ok.error).toBeNull();
-    expect([iso(ok.current.start), iso(ok.previous.start)]).toEqual(["2026-02-01T03:00:00.000Z", "2025-02-01T03:00:00.000Z"]);
+    expect([iso(ok.current.start), iso(ok.previous.start)]).toEqual(["2026-02-01T04:00:00.000Z", "2025-02-01T04:00:00.000Z"]);
     const bad = cmp({ comparar: "personalizado", a_de: "2026-02-01" });
     expect(bad.error).toMatch(/dois períodos/);
-    expect(iso(bad.current.start)).toBe("2026-03-01T03:00:00.000Z");
+    expect(iso(bad.current.start)).toBe("2026-03-01T04:00:00.000Z");
   });
 });
 

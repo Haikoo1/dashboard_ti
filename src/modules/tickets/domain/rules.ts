@@ -3,7 +3,7 @@ import type { TicketStatus, UserRole } from "@/generated/prisma/enums";
 import { zonedDateParts } from "@/lib/time-zone";
 
 // ---------------------------------------------------------------------------
-// Número do PR: PR-AAAA-NNNN, sequência reiniciada a cada ano (horário de Brasília)
+// Número do PR: PR-AAAA-NNNN, sequência reiniciada a cada ano (horário do sistema)
 // ---------------------------------------------------------------------------
 
 export function ticketNumberYear(openedAt: Date): number {

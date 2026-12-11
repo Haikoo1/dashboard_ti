@@ -26,9 +26,9 @@ describe("número do PR", () => {
     expect(formatTicketNumber(2026, 12345)).toBe("PR-2026-12345");
   });
 
-  it("o ano segue o horário de Brasília (31/12 às 22h ainda é o ano anterior)", () => {
-    expect(ticketNumberYear(new Date("2027-01-01T01:00:00Z"))).toBe(2026);
-    expect(ticketNumberYear(new Date("2027-01-01T03:00:00Z"))).toBe(2027);
+  it("o ano segue o horário do sistema (31/12 às 23h ainda é o ano anterior)", () => {
+    expect(ticketNumberYear(new Date("2027-01-01T03:00:00Z"))).toBe(2026);
+    expect(ticketNumberYear(new Date("2027-01-01T04:00:00Z"))).toBe(2027);
   });
 });
 

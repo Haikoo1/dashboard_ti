@@ -217,7 +217,7 @@ function orderBy(f: HistoryFilters): Prisma.Sql {
   }
 }
 
-/** Dias inteiros no horário de Brasília: [00:00 do primeiro dia, 00:00 do dia seguinte ao último). */
+/** Dias inteiros no horário do sistema: [00:00 do primeiro dia, 00:00 do dia seguinte ao último). */
 function dayRange(from?: string, to?: string): { from: Date | null; to: Date | null } {
   const start = from ? parseIsoDate(from) : null;
   const end = to ? parseIsoDate(to) : null;

@@ -56,7 +56,7 @@ export function toHours(minutes: number | null): number | null {
 
 /** Nome de arquivo seguro: só letras, números, hífen e ponto. */
 export function safeFileName(base: string, generatedAt: Date): string {
-  const stamp = toIsoDate(generatedAt); // data de Brasília
+  const stamp = toIsoDate(generatedAt); // data no fuso do sistema
   const clean = base
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")

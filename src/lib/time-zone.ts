@@ -1,9 +1,10 @@
 // Datas no fuso horário do sistema.
 // O banco grava em UTC; "início do dia", "semana" e "mês" seguem o horário de
-// Brasília. Os cálculos usam a base de fusos do próprio Node (Intl), então
-// eventuais mudanças futuras de horário de verão são tratadas automaticamente.
+// Cuiabá (UTC−4), onde o sistema é usado, mesmo que o servidor esteja em outro
+// fuso. Os cálculos usam a base de fusos do próprio Node (Intl), então eventuais
+// mudanças futuras de horário de verão são tratadas automaticamente.
 
-export const APP_TIME_ZONE = "America/Sao_Paulo";
+export const APP_TIME_ZONE = "America/Cuiaba";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -64,7 +65,7 @@ export function addZonedDays(midnight: Date, days: number, timeZone = APP_TIME_Z
 
 /**
  * "Horário de parede" local: um Date cujos campos UTC são a data e a hora locais.
- * Usado em arquivos sem fuso (ex.: Excel), para mostrarem o horário de Brasília.
+ * Usado em arquivos sem fuso (ex.: Excel), para mostrarem o horário do sistema.
  */
 export function zonedWallClock(instant: Date, timeZone = APP_TIME_ZONE): Date {
   return new Date(instant.getTime() + zoneOffsetMs(instant, timeZone));

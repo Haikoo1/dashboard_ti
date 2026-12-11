@@ -146,7 +146,7 @@ async function buildWhere(db: Db, f: TicketListFilters, now: Date): Promise<Pris
   return and.length > 0 ? { AND: and } : {};
 }
 
-/** Intervalo de dias inteiros no horário de Brasília: [início do 1º dia, início do dia seguinte ao último). */
+/** Intervalo de dias inteiros no horário do sistema: [início do 1º dia, início do dia seguinte ao último). */
 function dayRange(from?: string, to?: string): Prisma.DateTimeFilter | null {
   const start = from ? parseIsoDate(from) : null;
   const end = to ? parseIsoDate(to) : null;

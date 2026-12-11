@@ -23,13 +23,13 @@ describe("formatSignedPercent", () => {
   });
 });
 
-describe("datas no horário de Brasília", () => {
-  it("23:30 de Brasília ainda é o mesmo dia (02:30 UTC do dia seguinte)", () => {
-    expect(toIsoDate(new Date("2026-03-11T02:30:00Z"))).toBe("2026-03-10");
+describe("datas no horário do sistema", () => {
+  it("23:30 de Cuiabá ainda é o mesmo dia (03:30 UTC do dia seguinte)", () => {
+    expect(toIsoDate(new Date("2026-03-11T03:30:00Z"))).toBe("2026-03-10");
   });
 
   it("descreve a janela pelo primeiro e último dia (fim exclusivo)", () => {
-    const window = { start: new Date("2026-03-01T03:00:00Z"), end: new Date("2026-03-08T03:00:00Z") };
+    const window = { start: new Date("2026-03-01T04:00:00Z"), end: new Date("2026-03-08T04:00:00Z") };
     expect(formatWindow(window)).toBe("01/03/2026 a 07/03/2026");
   });
 });
@@ -113,9 +113,9 @@ describe("durações e percentuais", () => {
 });
 
 describe("data e hora", () => {
-  it("formatDateTime no horário de Brasília", () => {
-    expect(formatDateTime(new Date("2026-11-24T17:05:00Z"))).toBe("24/11/2026 14:05");
-    expect(formatDateTime(new Date("2026-11-25T02:30:00Z"))).toBe("24/11/2026 23:30");
+  it("formatDateTime no horário do sistema", () => {
+    expect(formatDateTime(new Date("2026-11-24T18:05:00Z"))).toBe("24/11/2026 14:05");
+    expect(formatDateTime(new Date("2026-11-25T03:30:00Z"))).toBe("24/11/2026 23:30");
   });
 
   it("formatRelative", () => {

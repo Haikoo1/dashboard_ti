@@ -347,7 +347,7 @@ describe("exportação de relatórios", () => {
     return wb;
   }
 
-  it("listagem: mesmas linhas da consulta, datas como datas (Brasília) e números como números", async () => {
+  it("listagem: mesmas linhas da consulta, datas como datas (hora local) e números como números", async () => {
     const params = { status: "encerrados" };
     const report = (await buildReport(db, "listagem", params, viewer, now()))!;
     const consulta = await listHistory(db, { ...parseHistoryFilters(params).filters, page: 1 }, { pageSize: 10_000 });
@@ -365,8 +365,8 @@ describe("exportação de relatórios", () => {
     const opened = row.getCell(9).value as Date; // Abertura
     expect(opened).toBeInstanceOf(Date);
     const first = consulta.items[0];
-    // Horário de parede de Brasília (UTC-3).
-    expect(opened.getTime()).toBe(first.openedAt.getTime() - 3 * 60 * 60_000);
+    // Horário de parede de Cuiabá (UTC-4).
+    expect(opened.getTime()).toBe(first.openedAt.getTime() - 4 * 60 * 60_000);
     expect(typeof row.getCell(13).value).toBe("number"); // Atribuições
     expect(ws.autoFilter).toBeTruthy();
 

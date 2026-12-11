@@ -89,8 +89,8 @@ describe("describeTimelineEvent", () => {
       }),
     );
     expect(e.action).toBe("alterou a prioridade de Média para Crítica");
-    // Horário de Brasília (UTC-3).
-    expect(e.changes).toEqual([{ label: "Prazo de resolução", from: "11/03/2026 09:00", to: "10/03/2026 13:00" }]);
+    // Horário de Cuiabá (UTC-4).
+    expect(e.changes).toEqual([{ label: "Prazo de resolução", from: "11/03/2026 08:00", to: "10/03/2026 12:00" }]);
   });
 
   it("edição lista título, categoria e descrição (antes e depois)", () => {

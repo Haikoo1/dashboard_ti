@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { APP_TIME_ZONE } from "@/lib/time-zone";
 
 /**
- * Data de hoje no horário de Brasília, calculada a cada acesso.
+ * Data de hoje no horário do sistema, calculada a cada acesso.
  * `connection()` informa ao Next.js que este valor depende do momento da
  * requisição (sem isso, a data ficaria congelada no dia da compilação).
  */

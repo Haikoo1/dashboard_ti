@@ -22,8 +22,8 @@ export function AccessNotice({ access }: { access: SettingsAccess }) {
           <p className="mt-0.5">
             Ainda não há administrador ativo, então os cadastros estão liberados. Siga esta ordem:{" "}
             <strong className="text-text">1.</strong> cadastre os setores; <strong className="text-text">2.</strong> cadastre
-            um administrador; <strong className="text-text">3.</strong> escolha-o no seletor de usuário (canto superior
-            direito). A partir daí, só administradores alteram os cadastros.
+            um administrador; <strong className="text-text">3.</strong> confira se ele está escolhido no seletor de usuário
+            (canto superior direito). A partir daí, só administradores alteram os cadastros.
           </p>
         </div>
       </div>
@@ -44,8 +44,8 @@ export function AccessNotice({ access }: { access: SettingsAccess }) {
     <div className="flex gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-[11px] text-faint">
       <ShieldAlert className="mt-px size-3.5 shrink-0 text-warning" aria-hidden />
       <p>
-        O sistema ainda não tem login: a identificação do usuário serve para registrar quem fez cada ação, não para impedir
-        acessos. Nada é excluído; registros fora de uso são desativados para preservar o histórico.
+        O usuário escolhido no seletor serve para registrar quem fez cada ação; quem protege o sistema é o login. Nada é
+        excluído; registros fora de uso são desativados para preservar o histórico.
       </p>
     </div>
   );

@@ -84,12 +84,12 @@ describe("filtros da recorrência", () => {
   });
 
   it("janela: período até agora, datas personalizadas em dias inteiros, ou todo o histórico", () => {
-    const now = new Date("2026-03-18T15:00:00Z"); // 18/03 12h em Brasília
+    const now = new Date("2026-03-18T15:00:00Z"); // 18/03 11h em Cuiabá
     const w3 = recurrenceWindow(parseRecurrenceFilters({ periodo: "3m" }).filters, now);
-    expect(w3.start?.toISOString()).toBe("2025-12-18T03:00:00.000Z");
+    expect(w3.start?.toISOString()).toBe("2025-12-18T04:00:00.000Z");
     expect(w3.end).toBe(now);
     const custom = recurrenceWindow(parseRecurrenceFilters({ de: "2026-01-01", ate: "2026-01-31" }).filters, now);
-    expect(custom).toEqual({ start: new Date("2026-01-01T03:00:00Z"), end: new Date("2026-02-01T03:00:00Z"), custom: true });
+    expect(custom).toEqual({ start: new Date("2026-01-01T04:00:00Z"), end: new Date("2026-02-01T04:00:00Z"), custom: true });
     expect(recurrenceWindow(parseRecurrenceFilters({ periodo: "tudo" }).filters, now).start).toBeNull();
   });
 });

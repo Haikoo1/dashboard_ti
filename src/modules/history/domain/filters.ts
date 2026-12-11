@@ -54,7 +54,7 @@ export type HistoryFilters = {
   reopened?: true;
   /** PRs que tiveram mais de um responsável atribuído. */
   multipleAssignees?: true;
-  /** Período de abertura (dias inteiros, horário de Brasília). */
+  /** Período de abertura (dias inteiros, horário do sistema). */
   openedFrom?: string;
   openedTo?: string;
   /** Período de encerramento: data em que o PR foi concluído ou cancelado. */

@@ -21,7 +21,7 @@ type Props = {
   /** Datas (AAAA-MM-DD) do período em exibição, usadas para pré-preencher o personalizado. */
   from: string;
   to: string;
-  /** Hoje (AAAA-MM-DD, horário de Brasília): limite para a data final. */
+  /** Hoje (AAAA-MM-DD, horário do sistema): limite para a data final. */
   today: string;
 };
 

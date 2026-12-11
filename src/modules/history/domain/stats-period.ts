@@ -186,7 +186,7 @@ export function resolveComparison(
   }
 }
 
-/** Meses (AAAA-MM, Brasília) de uma janela, do primeiro ao último, sem lacunas. */
+/** Meses (AAAA-MM, fuso do sistema) de uma janela, do primeiro ao último, sem lacunas. */
 export function monthsOf(window: TimeWindow): string[] {
   const first = zonedDateParts(window.start);
   const last = zonedDateParts(new Date(window.end.getTime() - 1));

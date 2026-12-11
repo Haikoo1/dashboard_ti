@@ -59,7 +59,7 @@ describe("instalação", () => {
 
   it("data informada vale para a instalação; a movimentação guarda a hora do registro", async () => {
     const done = await install({ installedOn: "2026-03-10", technicianId: ids.admin });
-    expect(done).toMatchObject({ installedAt: mar(10, 12), createdAt: NOW, technicianId: ids.admin });
+    expect(done).toMatchObject({ installedAt: new Date("2026-03-10T16:00:00Z") /* meio-dia em Cuiabá */, createdAt: NOW, technicianId: ids.admin });
     expect(await db.stockMovement.findFirstOrThrow({ where: { installationId: done.id } })).toMatchObject({ createdAt: NOW });
   });
 

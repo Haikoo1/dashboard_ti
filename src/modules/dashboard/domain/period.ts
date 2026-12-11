@@ -1,7 +1,7 @@
 // Filtros de período do Dashboard.
 //
 // Regras:
-// - "Últimos N dias": de 00:00 (Brasília) de N-1 dias atrás até agora (hoje incluso).
+// - "Últimos N dias": de 00:00 (fuso do sistema) de N-1 dias atrás até agora (hoje incluso).
 // - "Este ano": de 1º de janeiro até agora.
 // - "Personalizado": de 00:00 do dia inicial até 23:59:59 do dia final (limitado a agora).
 // - Período anterior: mesmo intervalo de tempo, deslocado para trás (N dias ou 1 ano).

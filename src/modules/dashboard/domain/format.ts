@@ -1,4 +1,4 @@
-// Formatação dos números e datas exibidos no Dashboard (pt-BR, horário de Brasília).
+// Formatação dos números e datas exibidos no Dashboard (pt-BR, horário do sistema).
 import { APP_TIME_ZONE, zonedDateParts } from "@/lib/time-zone";
 import type { Comparison } from "./comparison";
 import type { Granularity, TimeWindow } from "./period";
@@ -37,7 +37,7 @@ export function formatDuration(minutes: number): string {
   return hours === 0 ? `${days}d` : `${days}d ${hours}h`;
 }
 
-/** Data do calendário (Brasília) no formato AAAA-MM-DD, usado no endereço da página. */
+/** Data do calendário (fuso do sistema) no formato AAAA-MM-DD, usado no endereço da página. */
 export function toIsoDate(instant: Date): string {
   const { year, month, day } = zonedDateParts(instant);
   return `${year}-${pad(month)}-${pad(day)}`;
@@ -59,7 +59,7 @@ const dateTimeFormat = new Intl.DateTimeFormat("pt-BR", {
   hourCycle: "h23",
 });
 
-/** "24/11/2026 14:30" (horário de Brasília) */
+/** "24/11/2026 14:30" (horário do sistema) */
 export function formatDateTime(instant: Date): string {
   return dateTimeFormat.format(instant).replace(",", "");
 }
@@ -137,7 +137,7 @@ export function describeComparison(
 // Rótulos dos intervalos do gráfico de volume
 // ---------------------------------------------------------------------------
 // Os intervalos chegam como datas do calendário ("AAAA-MM-DD", já no horário de
-// Brasília). As contas abaixo usam UTC só como calendário neutro, sem fuso.
+// fuso do sistema). As contas abaixo usam UTC só como calendário neutro, sem fuso.
 
 const MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const MONTHS_LONG = [

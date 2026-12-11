@@ -47,7 +47,7 @@ export type RecurrenceTicket = {
   openedAt: Date;
   sectorName: string;
   categoryName: string;
-  /** Mês da abertura (AAAA-MM, Brasília), calculado uma vez por PR (ver monthOf). */
+  /** Mês da abertura (AAAA-MM, fuso do sistema), calculado uma vez por PR (ver monthOf). */
   month: string;
 };
 
@@ -62,7 +62,7 @@ export type RecurrenceGroup = {
   lastAt: Date;
   sectors: { name: string; count: number }[];
   categories: { name: string; count: number }[];
-  /** Mês com mais ocorrências (AAAA-MM, horário de Brasília) e quantas. */
+  /** Mês com mais ocorrências (AAAA-MM, horário do sistema) e quantas. */
   peak: { month: string; count: number };
   /** Ocorrências por mês (AAAA-MM). */
   monthly: { month: string; count: number }[];
@@ -123,11 +123,11 @@ function describeGroup(tokens: string[], tickets: RecurrenceTicket[]): Recurrenc
   };
 }
 
-/** Meses já calculados, por hora cheia (o fuso de Brasília só muda em horas inteiras). */
+/** Meses já calculados, por hora cheia (o fuso de Cuiabá só muda em horas inteiras). */
 const monthCache = new Map<number, string>();
 const HOUR = 3_600_000;
 
-/** Mês (AAAA-MM) no horário de Brasília. */
+/** Mês (AAAA-MM) no horário do sistema. */
 export function monthOf(instant: Date): string {
   const hour = Math.floor(instant.getTime() / HOUR);
   const cached = monthCache.get(hour);

@@ -42,7 +42,7 @@ export type TicketListFilters = {
   sectorId?: number;
   printerId?: number;
   situation?: Situation;
-  /** Período de abertura (dias inteiros, horário de Brasília). */
+  /** Período de abertura (dias inteiros, horário do sistema). */
   openedFrom?: string;
   openedTo?: string;
   /**

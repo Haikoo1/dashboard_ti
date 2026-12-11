@@ -24,9 +24,9 @@ describe("exportação: utilidades", () => {
     expect(toHours(null)).toBeNull();
   });
 
-  it("horário de Brasília para o Excel (campos UTC = hora local)", () => {
+  it("horário do sistema para o Excel (campos UTC = hora local)", () => {
     const wall = zonedWallClock(new Date("2026-03-10T12:30:00Z"));
-    expect([wall.getUTCHours(), wall.getUTCMinutes()]).toEqual([9, 30]);
+    expect([wall.getUTCHours(), wall.getUTCMinutes()]).toEqual([8, 30]);
   });
 
   it("texto do PDF: acentos mantidos; símbolos fora da fonte substituídos", () => {

@@ -82,7 +82,7 @@ export function recurrenceFiltersToQuery(filters: Partial<RecurrenceFilters>): s
 
 /**
  * Janela de aberturas analisada: [início, fim). Datas personalizadas têm
- * prioridade (dias inteiros, horário de Brasília); senão, o período pré-definido
+ * prioridade (dias inteiros, horário do sistema); senão, o período pré-definido
  * até agora. "tudo" não tem início.
  */
 export function recurrenceWindow(filters: RecurrenceFilters, now: Date): { start: Date | null; end: Date; custom: boolean } {
