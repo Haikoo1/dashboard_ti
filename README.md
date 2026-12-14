@@ -1,7 +1,8 @@
 # Sistema de Gestão de TI
 
 Um painel para o departamento de TI acompanhar chamados, impressoras, toners e acessos. Roda no seu computador,
-com banco de dados próprio, e não depende de nenhum serviço na internet para funcionar.
+com banco de dados próprio. Só o [controle das TVs](#tvs-controle-remoto) precisa de internet; o resto não
+depende de nenhum serviço de fora para funcionar.
 
 ## O que você consegue fazer
 
@@ -14,6 +15,7 @@ com banco de dados próprio, e não depende de nenhum serviço na internet para 
 | Toners | Controlar modelos, estoque, movimentações e trocas nas impressoras |
 | Acessos | Cadastrar os acessos da equipe (endereço, usuário e senha cifrada) e ver quem consultou cada um |
 | Notificações | Ser avisado de chamado atrasado, toner acabando e manutenção parada |
+| TVs | Controlar os painéis exibidos nas TVs: trocar de tela, pausar, recarregar e mudar o tempo de rotação |
 
 Os itens do menu marcados como "Em breve" ainda não existem.
 
@@ -484,7 +486,40 @@ Quando o problema é resolvido, o aviso sai das **Abertas** e vai para o **Hist�
 dá para desligar um tipo de aviso: ele só fica escondido, e volta como estava se você religar. Com o
 sistema aberto, o número do sino se atualiza a cada 2 minutos.
 
+### TVs (controle remoto)
+
+O menu **TVs** controla os painéis que aparecem nas TVs, sem abrir outra aba. As TVs continuam rodando o
+arquivo de exibição (`index.html` do projeto de exibição), que é separado e não faz parte deste sistema:
+abra-o em cada TV com o modo dela (`?mode=tv1_2tvs`, `?mode=tv2_2tvs` ou, com três TVs, `?mode=tv3`; há
+também `tv1` e `tv2` para uma tela fixa).
+
+- Em cada cartão: a tela no ar, o tempo até a próxima troca, os botões das cinco telas, **Pausar**,
+  **Retomar** e **Recarregar**.
+- Em **Todas as TVs**: pausar, retomar, recarregar e o tempo de rotação (de 10 segundos a 10 minutos).
+- A caixa **3 TVs** mostra o cartão da TV do centro. A escolha fica guardada no navegador.
+- **Aguardando…**: a TV ainda não falou. **Sem sinal**: está há mais de 10 segundos sem falar.
+  **Desconhecido**: quem perdeu a conexão foi o controle, e não a TV.
+
+O controle e as TVs conversam pela internet, por um servidor público de mensagens (MQTT,
+`broker.hivemq.com`, portas 8000 e 8884). Não precisam estar na mesma rede, mas os dois precisam de
+internet e as portas não podem estar bloqueadas. O controle reconecta sozinho; a TV não: se a internet dela
+cair, recarregue a página na TV.
+
+> **Atenção:** esse servidor de mensagens não tem senha. Quem descobrir o nome do canal consegue comandar as
+> TVs ou enviar um status falso, mesmo sem entrar no sistema. Não coloque nada sigiloso nessas mensagens.
+> Para fechar essa porta é preciso um servidor com senha e uma mudança no arquivo das TVs.
+
 ## Para quem vai mexer no código
+
+**Controle das TVs:** nunca teste clicando com os canais reais, porque as TVs obedecem. Defina um canal
+próprio antes de iniciar ou compilar, e use o mesmo nome numa cópia do arquivo das TVs:
+
+```powershell
+$env:NEXT_PUBLIC_TVS_TOPIC_PREFIX = "teste_tvs_meu_computador"
+```
+
+A variável é lida na compilação. Ausente, valem os canais reais; vazia ou inválida, o controle não inicia.
+Não a cadastre na Vercel.
 
 Next.js 16, React 19, TypeScript, Tailwind CSS 4, Prisma 7, PostgreSQL, Recharts, exceljs e
 @react-pdf/renderer.

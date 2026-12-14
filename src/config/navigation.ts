@@ -13,6 +13,7 @@ import {
   Printer,
   Settings,
   Ticket,
+  Tv,
   type LucideIcon,
 } from "lucide-react";
 
@@ -38,6 +39,7 @@ export const NAVIGATION: NavGroup[] = [
       { label: "PRs", href: "/prs", icon: Ticket, available: true, pageTitle: "Pedidos de Requisição" },
       { label: "Histórico", href: "/historico", icon: History, available: true },
       { label: "Base de Conhecimento", href: "/base-conhecimento", icon: BookOpen, available: true },
+      { label: "TVs", href: "/tvs", icon: Tv, available: true, pageTitle: "Controle das TVs" },
     ],
   },
   {
