@@ -105,6 +105,14 @@ export async function deletePrinterAction(_prev: ActionResult | null, form: Form
   return result;
 }
 
+/** Exclusão pela lista: fica na própria página, sem perder os filtros. */
+export async function deletePrinterRowAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return run(form, async (actorId, v) => {
+    await deletePrinter(db, actorId, Number(v.id));
+    return "Impressora excluída.";
+  });
+}
+
 export async function deleteSupplyAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const result = await run(form, async (actorId, v) => {
     await deleteSupply(db, actorId, Number(v.id));

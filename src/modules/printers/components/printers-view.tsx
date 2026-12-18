@@ -10,9 +10,11 @@ import { DatabaseOffline } from "@/modules/dashboard/components/database-offline
 import { formatDate, formatDateTime, formatNumber } from "@/modules/dashboard/domain/format";
 import { isDatabaseReachable } from "@/modules/dashboard/queries/shared";
 import { PAGE_SIZE, defaultDirection, hasActiveFilters, listFiltersToQuery, parseListFilters, type PrinterListFilters, type SortKey } from "../domain/list-filters";
+import { deletePrinterRowAction } from "../actions";
 import { canRegisterPrinters } from "../domain/rules";
 import { getListOptions } from "../queries/catalog";
 import { listPrinters, type PrinterListItem } from "../queries/list";
+import { DeleteDialog } from "./delete-dialog";
 import { PrinterFiltersBar } from "./printer-filters-bar";
 import { PrinterStatusBadge } from "./printer-status-badge";
 import { PrintersAccessDenied, getPrintersAccess } from "./printers-access";
@@ -60,7 +62,7 @@ export async function PrintersView({ searchParams }: { searchParams: SearchParam
             <Empty filtered={hasActiveFilters(filters)} canRegister={canRegister} />
           ) : (
             <>
-              <Table items={result.items} filters={filters} />
+              <Table items={result.items} filters={filters} canRegister={canRegister} />
               <Pagination
                 page={result.page}
                 pageCount={result.pageCount}
@@ -90,7 +92,7 @@ const COLUMNS: [SortKey, string][] = [
   ["atualizacao", "Atualização"],
 ];
 
-function Table({ items, filters }: { items: PrinterListItem[]; filters: PrinterListFilters }) {
+function Table({ items, filters, canRegister }: { items: PrinterListItem[]; filters: PrinterListFilters; canRegister: boolean }) {
   const sortHref = (sort: SortKey) => {
     const direction = filters.sort !== sort ? defaultDirection(sort) : filters.direction === "asc" ? "desc" : "asc";
     return `/impressoras/lista${listFiltersToQuery({ ...filters, sort, direction, page: 1 })}`;
@@ -109,7 +111,7 @@ function Table({ items, filters }: { items: PrinterListItem[]; filters: PrinterL
                 </Link>
               </th>
             ))}
-            <th className="py-2.5 pr-4 pl-3 sm:pr-5" aria-label="Ações" />
+            <th className="sticky right-0 bg-surface py-2.5 pr-4 pl-3 sm:pr-5" aria-label="Ações" />
           </tr>
         </thead>
         <tbody>
@@ -133,10 +135,14 @@ function Table({ items, filters }: { items: PrinterListItem[]; filters: PrinterL
               <td className="px-3 py-2.5 whitespace-nowrap text-muted" title={formatDateTime(p.updatedAt)}>
                 {formatDate(p.updatedAt)}
               </td>
-              <td className="py-2.5 pr-4 pl-3 text-right sm:pr-5">
-                <Link href={`/impressoras/${p.id}/editar`} aria-label={`Editar ${p.name}`} className="inline-block rounded-md p-1.5 text-faint hover:bg-surface-3 hover:text-text">
-                  <Pencil className="size-3.5" />
-                </Link>
+              {/* Fixa à direita: a tabela rola na horizontal e as ações não podem sumir. */}
+              <td className="sticky right-0 bg-surface py-2.5 pr-4 pl-3 sm:pr-5">
+                <div className="flex justify-end gap-1">
+                  <Link href={`/impressoras/${p.id}/editar`} aria-label={`Editar ${p.name}`} className="inline-block rounded-md p-1.5 text-faint hover:bg-surface-3 hover:text-text">
+                    <Pencil className="size-3.5" />
+                  </Link>
+                  {canRegister && <DeleteDialog id={p.id} name={p.name} action={deletePrinterRowAction} />}
+                </div>
               </td>
             </tr>
           ))}
