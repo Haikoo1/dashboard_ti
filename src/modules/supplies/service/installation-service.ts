@@ -107,7 +107,9 @@ async function loadOpenTicket(tx: Tx, raw: string) {
 async function lockPrinter(tx: Tx, id: number) {
   const locked = await tx.$queryRaw<{ id: number }[]>`SELECT id FROM impressoras WHERE id = ${id} FOR NO KEY UPDATE`;
   if (locked.length === 0) throw new SupplyError("NAO_ENCONTRADO", "Impressora não encontrada.", "printerId");
-  return tx.printer.findUniqueOrThrow({ where: { id } });
+  const printer = await tx.printer.findUniqueOrThrow({ where: { id } });
+  if (printer.excludedAt) throw new SupplyError("NAO_ENCONTRADO", "Impressora excluída.", "printerId");
+  return printer;
 }
 
 /** Sempre na mesma ordem, para duas trocas cruzadas não travarem uma à outra. */

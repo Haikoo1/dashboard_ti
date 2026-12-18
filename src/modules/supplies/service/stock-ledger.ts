@@ -55,6 +55,12 @@ async function write(tx: Tx, { now = new Date(), ...input }: Entry, direction: 1
   }
   if (balanceAfter > MAX_STOCK) throw new SupplyError("DADOS_INVALIDOS", "A entrada ultrapassa o saldo máximo permitido.", "quantity");
 
+  // Toner excluído não ganha saldo (estorno ou anulação antiga): ele ficaria invisível.
+  if (direction === 1) {
+    const { excludedAt } = await tx.tonerModel.findUniqueOrThrow({ where: { id: input.supplyId }, select: { excludedAt: true } });
+    if (excludedAt) throw new SupplyError("DADOS_INVALIDOS", "Este toner foi excluído e não recebe mais saldo.", "supplyId");
+  }
+
   // A movimentação vem antes do saldo: o banco exige que ela parta do saldo atual.
   const movement = await tx.stockMovement.create({
     data: { ...input, balanceBefore: stock.quantity, balanceAfter, createdAt: now },

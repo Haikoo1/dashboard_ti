@@ -8,6 +8,7 @@ import { attentionList, groupPrinters, isActiveTicket, recentSince, type Overvie
 export async function getPrinterOverview(db: PrismaClient, now: Date) {
   const [rows, withTickets] = await Promise.all([
     db.printer.findMany({
+      where: { excludedAt: null },
       select: {
         id: true,
         name: true,
@@ -21,7 +22,7 @@ export async function getPrinterOverview(db: PrismaClient, now: Date) {
         },
       },
     }),
-    db.printer.count({ where: { tickets: { some: {} } } }),
+    db.printer.count({ where: { excludedAt: null, tickets: { some: {} } } }),
   ]);
 
   const printers: OverviewPrinter[] = rows.map((p) => ({

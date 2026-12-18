@@ -5,6 +5,7 @@ import { SUPPLY_PAGE_SIZE, type SupplyListFilters } from "../domain/list-filters
 export async function listSupplies(db: PrismaClient, filters: SupplyListFilters) {
   const contains = { contains: filters.q, mode: "insensitive" as const };
   const where: Prisma.TonerModelWhereInput = {
+    excludedAt: null,
     ...(filters.status !== "todos" && { active: filters.status === "ativos" }),
     ...(filters.type && { type: filters.type }),
     ...(filters.manufacturerId && { manufacturerId: filters.manufacturerId }),
@@ -34,7 +35,7 @@ export async function getSupplyDetail(db: PrismaClient, id: number) {
       _count: { select: { movements: true } },
       printers: {
         orderBy: [{ active: "desc" }, { printerModel: { name: "asc" } }],
-        include: { printerModel: { include: { manufacturer: true, _count: { select: { printers: true } } } } },
+        include: { printerModel: { include: { manufacturer: true, _count: { select: { printers: { where: { excludedAt: null } } } } } } },
       },
       events: { orderBy: { id: "desc" }, include: { actor: { select: { name: true } } } },
     },

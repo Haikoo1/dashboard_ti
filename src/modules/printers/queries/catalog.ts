@@ -3,17 +3,24 @@ import type { PrismaClient } from "@/generated/prisma/client";
 
 export async function getCatalog(db: PrismaClient) {
   const [manufacturers, models, toners, compatibilities] = await Promise.all([
-    db.manufacturer.findMany({ orderBy: [{ active: "desc" }, { name: "asc" }], include: { _count: { select: { printerModels: true } } } }),
+    db.manufacturer.findMany({
+      where: { excludedAt: null },
+      orderBy: [{ active: "desc" }, { name: "asc" }],
+      include: { _count: { select: { printerModels: { where: { excludedAt: null } } } } },
+    }),
     db.printerModel.findMany({
+      where: { excludedAt: null },
       orderBy: [{ active: "desc" }, { manufacturer: { name: "asc" } }, { name: "asc" }],
-      include: { manufacturer: true, _count: { select: { printers: true } } },
+      include: { manufacturer: true, _count: { select: { printers: { where: { excludedAt: null } } } } },
     }),
     db.tonerModel.findMany({
+      where: { excludedAt: null },
       orderBy: [{ active: "desc" }, { manufacturer: { name: "asc" } }, { code: "asc" }],
       /** _count.printers: modelos de impressora com vínculo ativo. */
       include: { manufacturer: true, _count: { select: { printers: { where: { active: true } } } } },
     }),
     db.tonerCompatibility.findMany({
+      where: { printerModel: { excludedAt: null }, tonerModel: { excludedAt: null } },
       orderBy: [{ active: "desc" }, { printerModel: { name: "asc" } }, { tonerModel: { code: "asc" } }],
       include: { printerModel: { include: { manufacturer: true } }, tonerModel: { include: { manufacturer: true } } },
     }),
@@ -44,8 +51,9 @@ export type PrinterSupplies = Awaited<ReturnType<typeof getPrinterSupplies>>;
 export async function getListOptions(db: PrismaClient) {
   const [sectors, manufacturers, models] = await Promise.all([
     db.sector.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    db.manufacturer.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.manufacturer.findMany({ where: { excludedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.printerModel.findMany({
+      where: { excludedAt: null },
       orderBy: [{ manufacturer: { name: "asc" } }, { name: "asc" }],
       select: { id: true, name: true, manufacturerId: true, manufacturer: { select: { name: true } } },
     }),
@@ -76,7 +84,7 @@ export async function findNetworkDuplicates(db: PrismaClient, printer: { id: num
   ];
   if (match.length === 0) return [];
   const others = await db.printer.findMany({
-    where: { id: { not: printer.id }, status: { not: "INATIVA" }, OR: match },
+    where: { id: { not: printer.id }, excludedAt: null, status: { not: "INATIVA" }, OR: match },
     orderBy: { name: "asc" },
     select: { name: true, ipAddress: true, macAddress: true },
   });

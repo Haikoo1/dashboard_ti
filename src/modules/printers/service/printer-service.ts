@@ -142,7 +142,7 @@ async function assertUnique(tx: Tx, data: PrinterData, exceptId?: number) {
   ];
   for (const check of checks) {
     if (check.value === null) continue;
-    const existing = await tx.printer.findFirst({ where: { ...check.where, ...other }, select: { name: true } });
-    if (existing) throw new PrinterError("DUPLICADO", `A impressora "${existing.name}" já usa ${check.label} informado.`, check.field);
+    const existing = await tx.printer.findFirst({ where: { ...check.where, ...other }, select: { name: true, excludedAt: true } });
+    if (existing) throw new PrinterError("DUPLICADO", `A impressora ${existing.excludedAt ? "excluída " : ""}"${existing.name}" já usa ${check.label} informado.`, check.field);
   }
 }

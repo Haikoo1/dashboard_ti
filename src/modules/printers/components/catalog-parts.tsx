@@ -65,7 +65,9 @@ export function Row({ cells, active, children }: { cells: (string | number)[]; a
       <td className="px-3 py-2.5">
         <StatusBadge active={active} />
       </td>
-      <td className="py-2.5 pr-4 text-right sm:pr-5">{children}</td>
+      <td className="py-2.5 pr-4 sm:pr-5">
+        <div className="flex justify-end gap-1">{children}</div>
+      </td>
     </tr>
   );
 }

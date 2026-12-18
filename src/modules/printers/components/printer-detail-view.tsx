@@ -17,6 +17,8 @@ import { getPrinterHistory } from "../queries/history";
 import { listMaintenances } from "../queries/maintenance";
 import { getPrinterTickets } from "../queries/tickets";
 import { PrinterKnowledge } from "@/modules/knowledge/components/equipment-knowledge";
+import { deletePrinterAction } from "../actions";
+import { DeleteDialog } from "./delete-dialog";
 import { PrinterHistory } from "./printer-history";
 import { PrinterSupplies } from "./printer-supplies";
 import { PrinterInstallations } from "@/modules/supplies/components/printer-installations";
@@ -53,7 +55,8 @@ export async function PrinterDetailView({ id: raw, searchParams }: { id: string;
   const tab = TABS.find(([key]) => key === searchParams.aba)?.[0] ?? "resumo";
   const filter = parseHistoryFilter(searchParams.tipo);
   const history = tab === "historico" ? await getPrinterHistory(db, printer.id, filter) : [];
-  const canRegister = canRegisterPrinters(access.viewer.role);
+  const excluded = printer.excludedAt !== null;
+  const canRegister = !excluded && canRegisterPrinters(access.viewer.role);
   const supplies = tab === "suprimentos" ? await getPrinterSupplies(db, printer.modelId) : [];
   const tonerChoices = tab === "suprimentos" && canRegister ? await getTonerChoices(db) : [];
   const installations = tab === "suprimentos" ? await getPrinterInstallations(db, printer.id) : [];
@@ -69,6 +72,12 @@ export async function PrinterDetailView({ id: raw, searchParams }: { id: string;
         Voltar à lista
       </Link>
 
+      {excluded && (
+        <p role="status" className="flex items-center gap-2 rounded-lg border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">
+          <TriangleAlert className="size-4 shrink-0" aria-hidden />
+          Impressora excluída. Só consulta do histórico.
+        </p>
+      )}
       {searchParams.salvo === "1" && (
         <p role="status" className="flex items-center gap-2 rounded-lg border border-success/25 bg-success/10 px-3 py-2 text-xs text-success">
           <CircleCheck className="size-4 shrink-0" aria-hidden />
@@ -97,13 +106,16 @@ export async function PrinterDetailView({ id: raw, searchParams }: { id: string;
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <Link href={`/impressoras/${printer.id}/editar`} className="inline-flex items-center gap-2 rounded-lg border border-border-strong px-3.5 py-2 text-xs font-semibold text-text hover:border-gold-line">
-            <Pencil className="size-3.5" aria-hidden />
-            Editar
-          </Link>
-          <PrinterStatusControl id={printer.id} status={printer.status} updatedAt={printer.updatedAt.toISOString()} choices={choices} />
-        </div>
+        {!excluded && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Link href={`/impressoras/${printer.id}/editar`} className="inline-flex items-center gap-2 rounded-lg border border-border-strong px-3.5 py-2 text-xs font-semibold text-text hover:border-gold-line">
+              <Pencil className="size-3.5" aria-hidden />
+              Editar
+            </Link>
+            <PrinterStatusControl id={printer.id} status={printer.status} updatedAt={printer.updatedAt.toISOString()} choices={choices} />
+            {canRegister && <DeleteDialog id={printer.id} name={printer.name} action={deletePrinterAction} labelled />}
+          </div>
+        )}
       </header>
 
       <nav aria-label="Seções da impressora" className="no-scrollbar flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">

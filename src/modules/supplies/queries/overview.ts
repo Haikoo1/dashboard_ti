@@ -26,6 +26,7 @@ export async function getSupplyOverview(db: PrismaClient, now: Date, days: Perio
 
   const [supplies, installations, movements, old] = await Promise.all([
     db.tonerModel.findMany({
+      where: { excludedAt: null },
       include: {
         manufacturer: true,
         stock: true,

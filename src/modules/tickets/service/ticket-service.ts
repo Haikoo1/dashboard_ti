@@ -111,7 +111,7 @@ export async function createTicket(db: Db, actorId: number, input: CreateTicketI
 /** Impressora que pode receber um chamado novo: existente e não inativa. */
 async function loadLinkablePrinter(tx: Tx, id: number) {
   const printer = await tx.printer.findUnique({ where: { id } });
-  if (!printer || printer.status === "INATIVA") {
+  if (!printer || printer.excludedAt || printer.status === "INATIVA") {
     throw new TicketError("DADOS_INVALIDOS", "Impressora inválida ou inativa.", "printerId");
   }
   return { id, nome: printer.name };

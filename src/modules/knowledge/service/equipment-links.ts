@@ -3,13 +3,14 @@ import { KnowledgeError } from "../domain/rules";
 import { EQUIPMENT_KINDS, EQUIPMENT_LABEL, type EquipmentIds, type EquipmentKind } from "../domain/equipment";
 import type { Tx } from "./shared";
 
-/** Confere que todos os ids existem; os cadastros não são alterados. */
-export async function assertEquipmentExists(tx: Tx, ids: EquipmentIds): Promise<void> {
+/** Confere que todos os ids existem e não foram excluídos (salvo os que o artigo já tinha). */
+export async function assertEquipmentExists(tx: Tx, ids: EquipmentIds, current?: EquipmentIds): Promise<void> {
+  const where = (kind: EquipmentKind) => ({ id: { in: ids[kind] }, OR: [{ excludedAt: null }, { id: { in: current?.[kind] ?? [] } }] });
   const counts: Record<EquipmentKind, Promise<number>> = {
-    printers: tx.printer.count({ where: { id: { in: ids.printers } } }),
-    printerModels: tx.printerModel.count({ where: { id: { in: ids.printerModels } } }),
-    tonerModels: tx.tonerModel.count({ where: { id: { in: ids.tonerModels } } }),
-    manufacturers: tx.manufacturer.count({ where: { id: { in: ids.manufacturers } } }),
+    printers: tx.printer.count({ where: where("printers") }),
+    printerModels: tx.printerModel.count({ where: where("printerModels") }),
+    tonerModels: tx.tonerModel.count({ where: where("tonerModels") }),
+    manufacturers: tx.manufacturer.count({ where: where("manufacturers") }),
   };
   for (const kind of EQUIPMENT_KINDS) {
     if (ids[kind].length > 0 && (await counts[kind]) !== ids[kind].length) {

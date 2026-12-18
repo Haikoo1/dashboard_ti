@@ -68,6 +68,7 @@ export async function listPrinters(db: PrismaClient, filters: PrinterListFilters
 function whereOf(f: PrinterListFilters): Prisma.PrinterWhereInput {
   const contains = f.q ? { contains: f.q, mode: "insensitive" as const } : null;
   return {
+    excludedAt: null,
     ...(f.sectorId && { sectorId: f.sectorId }),
     ...(f.modelId && { modelId: f.modelId }),
     ...(f.manufacturerId && { model: { manufacturerId: f.manufacturerId } }),

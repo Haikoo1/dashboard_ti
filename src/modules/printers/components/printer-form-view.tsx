@@ -16,7 +16,7 @@ export async function PrinterFormView({ id }: { id?: string }) {
   if (!access.allowed) return <PrintersAccessDenied viewer={access.viewer} />;
   const canRegister = canRegisterPrinters(access.viewer.role);
 
-  const printer = id !== undefined && /^\d{1,9}$/.test(id) ? await db.printer.findUnique({ where: { id: Number(id) } }) : null;
+  const printer = id !== undefined && /^\d{1,9}$/.test(id) ? await db.printer.findUnique({ where: { id: Number(id), excludedAt: null } }) : null;
   if (id !== undefined && !printer) return <PrintersNotice title="Impressora não encontrada" message="Confira o endereço ou volte à lista de equipamentos." />;
   if (!printer && !canRegister) return <PrintersNotice title="Cadastro restrito" message="Somente administradores cadastram impressoras." />;
 

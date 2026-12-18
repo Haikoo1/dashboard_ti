@@ -10,6 +10,8 @@ import { formatDateTime } from "@/modules/dashboard/domain/format";
 import { isDatabaseReachable } from "@/modules/dashboard/queries/shared";
 import { StatusBadge } from "@/modules/people/components/panel-parts";
 import { PrintersNotice } from "@/modules/printers/components/printers-access";
+import { deleteSupplyAction } from "@/modules/printers/actions";
+import { DeleteDialog } from "@/modules/printers/components/delete-dialog";
 import { TECHNOLOGY_LABEL, tonerColorLabel } from "@/modules/printers/domain/labels";
 import { describeChanges } from "../domain/events";
 import { SUPPLY_EVENT_LABEL, SUPPLY_ORIGIN_LABEL, SUPPLY_TYPE_LABEL } from "../domain/labels";
@@ -33,7 +35,7 @@ export async function SupplyDetailView({ id, saved }: { id: string; saved: boole
 
   const supply = /^\d{1,9}$/.test(id) ? await getSupplyDetail(db, Number(id)) : null;
   if (!supply) return <PrintersNotice title="Suprimento não encontrado" message="Confira o endereço ou volte à lista de modelos." />;
-  const canEdit = canRegisterSupplies(access.viewer.role);
+  const canEdit = supply.excludedAt === null && canRegisterSupplies(access.viewer.role);
   const choices = canEdit ? await getPrinterModelChoices(db) : [];
   const movements = await listMovements(db, parseMovementFilters({ suprimento: String(supply.id) }), 10);
   const installations = await getSupplyInstallations(db, supply.id);
@@ -51,6 +53,12 @@ export async function SupplyDetailView({ id, saved }: { id: string; saved: boole
         </p>
       )}
 
+      {supply.excludedAt !== null && (
+        <p role="status" className="rounded-lg border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">
+          Toner excluído. Só consulta do histórico.
+        </p>
+      )}
+
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4 sm:p-5">
         <div className="min-w-0">
           <h3 className="flex flex-wrap items-center gap-2.5 text-base font-semibold break-words">
@@ -62,10 +70,13 @@ export async function SupplyDetailView({ id, saved }: { id: string; saved: boole
           </p>
         </div>
         {canEdit && (
-          <Link href={`/toners/modelos/${supply.id}/editar`} className="inline-flex items-center gap-2 rounded-lg border border-border-strong px-3.5 py-2 text-xs font-semibold text-text hover:border-gold-line">
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/toners/modelos/${supply.id}/editar`} className="inline-flex items-center gap-2 rounded-lg border border-border-strong px-3.5 py-2 text-xs font-semibold text-text hover:border-gold-line">
             <Pencil className="size-3.5" aria-hidden />
             Editar
           </Link>
+            <DeleteDialog id={supply.id} name={supply.name} action={deleteSupplyAction} labelled />
+          </div>
         )}
       </header>
 

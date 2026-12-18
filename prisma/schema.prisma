@@ -404,6 +404,8 @@ model Manufacturer {
   printerModels PrinterModel[]
   tonerModels   TonerModel[]
   kbArticles    KbArticleManufacturer[]
+  /// Excluído pelo dono: some das telas, o histórico fica.
+  excludedAt DateTime? @map("excluido_em")
 
   @@map("fabricantes")
 }
@@ -424,6 +426,8 @@ model PrinterModel {
   printers     Printer[]
   toners       TonerCompatibility[]
   kbArticles   KbArticlePrinterModel[]
+  /// Excluído pelo dono: some das telas, o histórico fica.
+  excludedAt DateTime? @map("excluido_em")
 
   @@index([manufacturerId])
   @@map("modelos_impressora")
@@ -461,6 +465,8 @@ model Printer {
   supplyInstallations SupplyInstallation[]
 
   kbArticles KbArticlePrinter[]
+  /// Excluído pelo dono: some das telas, o histórico fica.
+  excludedAt DateTime? @map("excluido_em")
 
   @@index([modelId])
   @@index([sectorId])
@@ -542,6 +548,8 @@ model TonerModel {
   installations SupplyInstallation[]
   events        SupplyEvent[]
   kbArticles    KbArticleTonerModel[]
+  /// Excluído pelo dono: some das telas, o histórico fica.
+  excludedAt DateTime? @map("excluido_em")
 
   @@index([manufacturerId])
   @@map("modelos_toner")

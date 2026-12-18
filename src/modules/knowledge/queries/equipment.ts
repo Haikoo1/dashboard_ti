@@ -6,12 +6,14 @@ import { readableWhere } from "./search";
 
 type Db = PrismaClient;
 
-export async function getEquipmentChoices(db: Db) {
+/** Itens excluídos só aparecem se o artigo já os tiver vinculados. */
+export async function getEquipmentChoices(db: Db, current?: EquipmentIds) {
+  const shown = (ids: number[] = []) => ({ OR: [{ excludedAt: null }, { id: { in: ids } }] });
   const [printers, models, toners, manufacturers] = await Promise.all([
-    db.printer.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, model: { select: { name: true, manufacturer: { select: { name: true } } } } } }),
-    db.printerModel.findMany({ orderBy: [{ manufacturer: { name: "asc" } }, { name: "asc" }], select: { id: true, name: true, manufacturer: { select: { name: true } } } }),
-    db.tonerModel.findMany({ orderBy: [{ manufacturer: { name: "asc" } }, { code: "asc" }], select: { id: true, name: true, code: true, manufacturer: { select: { name: true } } } }),
-    db.manufacturer.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.printer.findMany({ where: shown(current?.printers), orderBy: { name: "asc" }, select: { id: true, name: true, model: { select: { name: true, manufacturer: { select: { name: true } } } } } }),
+    db.printerModel.findMany({ where: shown(current?.printerModels), orderBy: [{ manufacturer: { name: "asc" } }, { name: "asc" }], select: { id: true, name: true, manufacturer: { select: { name: true } } } }),
+    db.tonerModel.findMany({ where: shown(current?.tonerModels), orderBy: [{ manufacturer: { name: "asc" } }, { code: "asc" }], select: { id: true, name: true, code: true, manufacturer: { select: { name: true } } } }),
+    db.manufacturer.findMany({ where: shown(current?.manufacturers), orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
   return {
     printers: printers.map((p) => ({ id: p.id, label: p.name, hint: `${p.model.manufacturer.name} ${p.model.name}` })),

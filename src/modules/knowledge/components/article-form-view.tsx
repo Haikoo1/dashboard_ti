@@ -40,8 +40,8 @@ export async function ArticleFormView({ slug, saved, fromPr }: { slug?: string; 
   }
 
   const choices = await getArticleChoices(db, article ?? undefined);
-  const equipment = await getEquipmentChoices(db);
   const linked = article ? await getArticleEquipmentIds(db, article.id) : null;
+  const equipment = await getEquipmentChoices(db, linked ?? undefined);
   // Rascunho a partir da solução de um PR (só leitura do PR). Se o PR não serve, o formulário abre em branco.
   const source = !article && fromPr ? await getTicketSolution(db, fromPr.trim().toUpperCase()) : null;
   const draft = source ? { ...buildSolutionDraft({ ...source, closedOn: formatDate(source.closedAt) }), number: source.number, categoryName: source.categoryName } : null;

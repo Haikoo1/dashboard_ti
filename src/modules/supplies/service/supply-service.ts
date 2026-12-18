@@ -36,7 +36,7 @@ export async function updateSupply(
     db.$transaction(async (tx) => {
       await loadRegistrar(tx, actorId);
       await tx.$queryRaw`SELECT id FROM modelos_toner WHERE id = ${input.id} FOR NO KEY UPDATE`;
-      const current = await tx.tonerModel.findUnique({ where: { id: input.id }, include: { manufacturer: true } });
+      const current = await tx.tonerModel.findUnique({ where: { id: input.id, excludedAt: null }, include: { manufacturer: true } });
       if (!current) throw new SupplyError("NAO_ENCONTRADO", "Suprimento não encontrado.");
       if (input.expectedUpdatedAt && input.expectedUpdatedAt.getTime() !== current.updatedAt.getTime()) {
         throw new SupplyError("CONFLITO", "O cadastro foi alterado por outra pessoa. Confira a versão atual.");

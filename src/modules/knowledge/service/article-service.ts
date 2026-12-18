@@ -93,8 +93,8 @@ export async function updateArticle(
     const currentTickets = await tx.kbArticleTicket.findMany({ where: { articleId: current.id }, select: { ticketId: true } });
     const sameTickets = sameSet(currentTickets.map((t) => t.ticketId), wantedTickets.map((t) => t.id));
     const wantedEquipment = equipmentOf(data);
-    await assertEquipmentExists(tx, wantedEquipment);
     const currentEquipment = await readEquipment(tx, current.id);
+    await assertEquipmentExists(tx, wantedEquipment, currentEquipment);
     const sameEquip = sameEquipment(currentEquipment, wantedEquipment);
     const metaChanged =
       !sameTickets ||

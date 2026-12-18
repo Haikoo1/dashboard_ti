@@ -358,6 +358,8 @@ no PDF, com aviso). Os comentários internos também vão para os arquivos.
 - Precisam de atenção as impressoras em manutenção ou indisponíveis, com chamado atrasado ou crítico, ou
   com 3 ou mais chamados nos últimos 90 dias.
 
+**Excluir:** impressoras, toners, modelos e fabricantes têm o botão de excluir. Modelo ou fabricante nunca usado é apagado; o resto some das telas e o histórico continua. Não dá para desfazer pela tela, e o nome, a série e o patrimônio de um item excluído não podem ser reusados.
+
 ### Toners
 
 Vale para toners e outros suprimentos (cartuchos de tinta, cilindros, unidades de imagem, kits).

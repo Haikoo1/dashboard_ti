@@ -9,7 +9,7 @@ type Db = PrismaClient;
  */
 export async function getTicketPrinterOptions(db: Db, currentId?: number | null) {
   const rows = await db.printer.findMany({
-    where: { OR: [{ status: { not: "INATIVA" } }, ...(currentId ? [{ id: currentId }] : [])] },
+    where: { OR: [{ excludedAt: null, status: { not: "INATIVA" } }, ...(currentId ? [{ id: currentId }] : [])] },
     orderBy: { name: "asc" },
     select: { id: true, name: true, location: true, room: true, sectorId: true, sector: { select: { name: true } } },
   });

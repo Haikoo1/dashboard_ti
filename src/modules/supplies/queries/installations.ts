@@ -58,7 +58,7 @@ export async function getInstalledPrinters(db: PrismaClient) {
 export async function getInstallationChoices(db: PrismaClient) {
   const [printers, compatibilities] = await Promise.all([
     db.printer.findMany({
-      where: { status: { not: "INATIVA" } },
+      where: { status: { not: "INATIVA" }, excludedAt: null },
       orderBy: { name: "asc" },
       select: {
         id: true,

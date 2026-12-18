@@ -5,11 +5,12 @@
 import { useState } from "react";
 import { Field, FormDialog, inputClass } from "@/components/ui/form-dialog";
 import { Notice } from "@/modules/people/components/panel-parts";
-import { saveManufacturerAction, savePrinterModelAction } from "../actions";
+import { deleteManufacturerAction, deletePrinterModelAction, saveManufacturerAction, savePrinterModelAction } from "../actions";
 import { KIND_LABEL, TECHNOLOGY_LABEL, colorLabel } from "../domain/labels";
 import { PRINTER_KINDS, PRINT_TECHNOLOGIES } from "../domain/schemas";
 import type { Catalog } from "../queries/catalog";
 import { ActiveCheckbox, Panel, Row, editTrigger, newTrigger, type DialogProps } from "./catalog-parts";
+import { DeleteDialog } from "./delete-dialog";
 import { CompatibilityDialog, modelName, tonerName } from "@/modules/supplies/components/compatibility-dialog";
 
 type Manufacturer = Catalog["manufacturers"][number];
@@ -41,7 +42,10 @@ export function CatalogPanels({ catalog, canEdit }: { catalog: Catalog; canEdit:
             cells={[m.manufacturer.name, m.name, m.kind ? KIND_LABEL[m.kind] : "—", m.technology ? TECHNOLOGY_LABEL[m.technology] : "—", colorLabel(m.color), m._count.printers]}
           >
             {canEdit && (
-              <ModelDialog model={m} manufacturers={catalog.manufacturers.filter((f) => f.active || f.id === m.manufacturerId)} trigger={editTrigger(m.name)} onSuccess={setNotice} />
+              <>
+                <ModelDialog model={m} manufacturers={catalog.manufacturers.filter((f) => f.active || f.id === m.manufacturerId)} trigger={editTrigger(m.name)} onSuccess={setNotice} />
+                <DeleteDialog id={m.id} name={m.name} action={deletePrinterModelAction} onSuccess={setNotice} />
+              </>
             )}
           </Row>
         ))}
@@ -70,7 +74,12 @@ export function CatalogPanels({ catalog, canEdit }: { catalog: Catalog; canEdit:
       >
         {catalog.manufacturers.map((m) => (
           <Row key={m.id} active={m.active} cells={[m.name, m._count.printerModels]}>
-            {canEdit && <ManufacturerDialog manufacturer={m} trigger={editTrigger(m.name)} onSuccess={setNotice} />}
+            {canEdit && (
+              <>
+                <ManufacturerDialog manufacturer={m} trigger={editTrigger(m.name)} onSuccess={setNotice} />
+                <DeleteDialog id={m.id} name={m.name} action={deleteManufacturerAction} onSuccess={setNotice} />
+              </>
+            )}
           </Row>
         ))}
       </Panel>

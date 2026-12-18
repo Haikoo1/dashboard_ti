@@ -29,7 +29,7 @@ export async function PrintersView({ searchParams }: { searchParams: SearchParam
   const [options, result, total] = await Promise.all([
     getListOptions(db),
     listPrinters(db, filters),
-    db.printer.count(),
+    db.printer.count({ where: { excludedAt: null } }),
   ]);
   const canRegister = canRegisterPrinters(access.viewer.role);
 

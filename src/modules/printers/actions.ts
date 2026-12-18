@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/modules/people/current-user";
 import { PRINTER_STATUS_LABEL, PrinterError } from "./domain/rules";
 import { createManufacturer, createPrinterModel, updateManufacturer, updatePrinterModel } from "./service/catalog-service";
+import { deleteManufacturer, deletePrinter, deletePrinterModel, deleteSupply } from "./service/exclusion-service";
 import { cancelMaintenance, concludeMaintenance, openMaintenance, updateMaintenance } from "./service/maintenance-service";
 import { changePrinterStatus, createPrinter, updatePrinter } from "./service/printer-service";
 
@@ -94,6 +95,38 @@ const maintenanceFields = (v: Values) => ({
   notes: v.notes,
 });
 const maintenanceTarget = (v: Values) => ({ id: Number(v.id), expectedUpdatedAt: new Date(v.expectedUpdatedAt) });
+
+export async function deletePrinterAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const result = await run(form, async (actorId, v) => {
+    await deletePrinter(db, actorId, Number(v.id));
+    return "Impressora excluída.";
+  });
+  if (result.ok) redirect("/impressoras/lista");
+  return result;
+}
+
+export async function deleteSupplyAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const result = await run(form, async (actorId, v) => {
+    await deleteSupply(db, actorId, Number(v.id));
+    return "Toner excluído.";
+  });
+  if (result.ok) redirect("/toners/modelos");
+  return result;
+}
+
+export async function deleteManufacturerAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return run(form, async (actorId, v) => {
+    await deleteManufacturer(db, actorId, Number(v.id));
+    return "Fabricante excluído.";
+  });
+}
+
+export async function deletePrinterModelAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return run(form, async (actorId, v) => {
+    await deletePrinterModel(db, actorId, Number(v.id));
+    return "Modelo excluído.";
+  });
+}
 
 export async function saveManufacturerAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   return run(form, async (actorId, v) => {

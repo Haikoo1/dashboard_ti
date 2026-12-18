@@ -7,7 +7,7 @@ import type { StockListFilters } from "../domain/stock-filters";
 /** As mesmas regras de `stockSituation`, escritas como condição do banco. */
 function situationWhere(db: PrismaClient, situation: StockSituation): Prisma.SupplyStockWhereInput {
   const { minimum } = db.supplyStock.fields;
-  if (situation === "INATIVO") return { supply: { active: false } };
+  if (situation === "INATIVO") return { supply: { active: false, excludedAt: null } };
   const quantity: Prisma.SupplyStockWhereInput =
     situation === "SEM_ESTOQUE" ? { quantity: 0 } : situation === "BAIXO" ? { quantity: { gt: 0, lte: minimum } } : { quantity: { gt: 0 }, AND: { quantity: { gt: minimum } } };
   return { ...quantity, supply: { active: true } };
@@ -18,6 +18,7 @@ const BY_FILTER = { disponivel: "DISPONIVEL", baixo: "BAIXO", sem: "SEM_ESTOQUE"
 export async function listStock(db: PrismaClient, filters: StockListFilters) {
   const contains = { contains: filters.q, mode: "insensitive" as const };
   const supply: Prisma.TonerModelWhereInput = {
+    excludedAt: null,
     ...(filters.type && { type: filters.type }),
     ...(filters.manufacturerId && { manufacturerId: filters.manufacturerId }),
     ...(filters.q && { OR: [{ name: contains }, { code: contains }, { manufacturer: { name: contains } }] }),

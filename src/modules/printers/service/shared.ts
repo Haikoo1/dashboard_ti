@@ -35,6 +35,7 @@ export async function lockPrinter(tx: Tx, id: number, expectedUpdatedAt?: Date):
   const locked = await tx.$queryRaw<{ id: number }[]>`SELECT id FROM impressoras WHERE id = ${id} FOR UPDATE`;
   if (locked.length === 0) throw new PrinterError("NAO_ENCONTRADO", "Impressora não encontrada.");
   const printer = await tx.printer.findUniqueOrThrow({ where: { id } });
+  if (printer.excludedAt) throw new PrinterError("NAO_ENCONTRADO", "Impressora excluída.");
   if (expectedUpdatedAt && printer.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
     throw new PrinterError("CONFLITO", "A impressora foi alterada por outra pessoa. Confira a versão atual.");
   }
