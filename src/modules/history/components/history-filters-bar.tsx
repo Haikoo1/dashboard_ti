@@ -182,19 +182,6 @@ export function HistoryFiltersBar({
             </option>
           ))}
         </Select>
-        <Select
-          label="Responsável (atual ou último)"
-          value={filters.assigneeId}
-          onChange={setNumber("assigneeId")}
-          className="col-span-2 md:col-span-2 xl:col-span-2"
-        >
-          {options.assignees.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name}
-              {!u.active && " (inativo)"}
-            </option>
-          ))}
-        </Select>
         <DateInput label="Aberto de" value={filters.openedFrom} onChange={set("openedFrom")} />
         <DateInput label="Aberto até" value={filters.openedTo} onChange={set("openedTo")} />
         <DateInput label="Encerrado de" value={filters.closedFrom} onChange={set("closedFrom")} />

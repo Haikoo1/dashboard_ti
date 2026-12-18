@@ -14,7 +14,7 @@ import { toHref } from "../domain/schemas";
 import { openAccess } from "../service/view-service";
 import { VaultAccessDenied, VaultBanner, getVaultAccess } from "./access-gate";
 import { AccessStatusActions } from "./access-status-actions";
-import { AccessStatusBadge, VisibilityBadge } from "./badges";
+import { AccessStatusBadge } from "./badges";
 import { CopyUsername } from "./copy-username";
 import { ClearSecretDialog, SetSecretDialog } from "./secret-admin";
 import { SecretPanel } from "./secret-panel";
@@ -58,7 +58,6 @@ export async function AccessDetailView({ id, saved }: { id: string; saved?: bool
           <h3 className="text-base font-semibold break-words">{detail.name}</h3>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <AccessStatusBadge status={detail.status} />
-            <VisibilityBadge visibility={detail.visibility} />
             <span className="text-xs text-faint">{detail.category.name}</span>
           </div>
         </div>

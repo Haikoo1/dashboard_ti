@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   SESSION_MAX_AGE,
   attemptLimiter,
+  confirmPassword,
   createSessionToken,
   gate,
   hashPassword,
@@ -54,7 +55,32 @@ describe("configuração", () => {
   });
 });
 
+describe("confirmar a senha (revelar uma senha do cofre)", () => {
+  const guard = () => attemptLimiter();
+  it("aceita a senha certa e recusa a errada", () => {
+    expect(confirmPassword(on, guard(), "ip", "senha-de-teste-longa")).toBe("ok");
+    expect(confirmPassword(on, guard(), "ip", "outra")).toBe("wrong");
+  });
+  it("senha enorme é recusada sem calcular o resumo", () => {
+    expect(confirmPassword(on, guard(), "ip", "a".repeat(201))).toBe("wrong");
+  });
+  it("depois de 5 erros bloqueia até a senha certa", () => {
+    const limiter = guard();
+    for (let i = 0; i < 5; i++) expect(confirmPassword(on, limiter, "ip", "errada")).toBe("wrong");
+    expect(confirmPassword(on, limiter, "ip", "senha-de-teste-longa")).toBe("blocked");
+    expect(confirmPassword(on, limiter, "outro-ip", "senha-de-teste-longa")).toBe("ok");
+  });
+  it("acerto zera as falhas", () => {
+    const limiter = guard();
+    for (let i = 0; i < 4; i++) confirmPassword(on, limiter, "ip", "errada");
+    expect(confirmPassword(on, limiter, "ip", "senha-de-teste-longa")).toBe("ok");
+    for (let i = 0; i < 4; i++) expect(confirmPassword(on, limiter, "ip", "errada")).toBe("wrong");
+  });
+});
 describe("sessão", () => {
+  it("dura 8 horas", () => {
+    expect(SESSION_MAX_AGE).toBe(8 * 60 * 60);
+  });
   const now = 1_800_000_000_000;
   const token = createSessionToken(on, now);
 
@@ -80,20 +106,20 @@ describe("sessão", () => {
 
 describe("porteiro", () => {
   it("com login: só entra com sessão válida", () => {
-    expect(gate(on, createSessionToken(on), true)).toBe("allow");
-    expect(gate(on, undefined, true)).toBe("login");
-    expect(gate(on, undefined, false)).toBe("login");
+    expect(gate(on, createSessionToken(on))).toBe("allow");
+    expect(gate(on, undefined)).toBe("login");
+    expect(gate(on, undefined)).toBe("login");
   });
 
-  it("sem login: aberto só em desenvolvimento, fechado em produção", () => {
-    expect(gate({ state: "off" }, undefined, false)).toBe("allow");
-    expect(gate({ state: "off" }, undefined, true)).toBe("misconfigured");
+  it("sem login: fechado em qualquer ambiente", () => {
+    expect(gate({ state: "off" }, undefined)).toBe("misconfigured");
+    expect(gate({ state: "off" }, undefined)).toBe("misconfigured");
   });
 
   it("configuração inválida fecha em qualquer ambiente", () => {
     const invalid = loginConfig({ LOGIN_USUARIO: "jose" });
-    expect(gate(invalid, undefined, false)).toBe("misconfigured");
-    expect(gate(invalid, undefined, true)).toBe("misconfigured");
+    expect(gate(invalid, undefined)).toBe("misconfigured");
+    expect(gate(invalid, undefined)).toBe("misconfigured");
   });
 });
 

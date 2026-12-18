@@ -14,8 +14,14 @@ const outsideTests = () => {
 };
 
 describe("identidade confiável", () => {
-  // Quando a Etapa 12 trouxer autenticação real, ESTE teste deve mudar de propósito.
-  it("até a Etapa 12 a identidade nunca é confiável", async () => {
+  it("só é confiável quando a sessão da requisição é válida", async () => {
+    expect(await isIdentityTrusted(async () => true)).toBe(true);
+    expect(await isIdentityTrusted(async () => false)).toBe(false);
+  });
+  it("erro ao conferir a sessão fecha o cofre", async () => {
+    expect(await isIdentityTrusted(async () => Promise.reject(new Error("sem requisição")))).toBe(false);
+  });
+  it("fora de uma requisição (testes, scripts) não há sessão e a identidade não é confiável", async () => {
     expect(await isIdentityTrusted()).toBe(false);
   });
 });
@@ -72,16 +78,22 @@ describe("política de segredos", () => {
     expect(secretsPolicy("demo", false)).toEqual({ allowed: true, fictitiousOnly: true, reason: "OK" });
     expect(secretsPolicy("test", false)).toEqual({ allowed: true, fictitiousOnly: true, reason: "OK" });
   });
-  // A Etapa 12 deve cobrir também assertVaultAllowed com identidade confiável (ESM impede espiar a chamada interna).
-  it("banco real com identidade confiável (Etapa 12): liberado e sem restrição de dados fictícios", () => {
+  it("banco real com identidade confiável: liberado e sem restrição de dados fictícios", () => {
     expect(secretsPolicy("real", true)).toEqual({ allowed: true, fictitiousOnly: false, reason: "OK" });
   });
 });
 
 describe("assertVaultAllowed", () => {
-  it("recusa no banco real, antes de olhar as chaves, e a mensagem cita a Etapa 12", async () => {
+  it("recusa no banco real sem sessão válida, antes de olhar as chaves", async () => {
     expect(await code(assertVaultAllowed(fakeDb("gestao_ti"), {}))).toBe("SEGREDO_BLOQUEADO");
-    await expect(assertVaultAllowed(fakeDb("gestao_ti"), KEYS)).rejects.toThrow(/Etapa 12/);
+    await expect(assertVaultAllowed(fakeDb("gestao_ti"), { ...KEYS, ACESSOS_CHAVE: KEYS.ACESSOS_CHAVE_TESTE })).rejects.toThrow(/entrar no sistema/);
+  });
+  it("banco real com sessão válida e chave: devolve o contexto real", async () => {
+    const ctx = await assertVaultAllowed(fakeDb("gestao_ti"), { ACESSOS_CHAVE: KEYS.ACESSOS_CHAVE_TESTE }, async () => true);
+    expect(ctx.environment).toBe("real");
+  });
+  it("banco real com sessão válida mas sem a chave: continua fechado", async () => {
+    expect(await code(assertVaultAllowed(fakeDb("gestao_ti"), {}, async () => true))).toBe("CHAVE_AUSENTE");
   });
   it("recusa um banco _test fora de teste", async () => {
     outsideTests();

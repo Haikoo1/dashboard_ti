@@ -1,7 +1,7 @@
 // Seção "Alertas de atraso": PRs em atendimento com o prazo vencido.
 // Sempre mostra a situação ATUAL (não depende do filtro de período):
 // prioridade crítica primeiro, depois os prazos vencidos há mais tempo.
-import { AlarmClock, ArrowRight, CircleCheckBig, Flame, UserRoundX } from "lucide-react";
+import { AlarmClock, ArrowRight, CircleCheckBig, Flame } from "lucide-react";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { cn } from "@/lib/cn";
@@ -115,17 +115,6 @@ function AlertItem({ alert }: { alert: OverdueAlert }) {
 
       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
         <Field label="Solicitante" value={alert.requesterName} />
-        <Field
-          label="Responsável"
-          value={
-            alert.assigneeName ?? (
-              <span className="inline-flex items-center gap-1 text-warning">
-                <UserRoundX className="size-3" aria-hidden />
-                Sem responsável
-              </span>
-            )
-          }
-        />
         <Field label="Aberto em" value={formatDateTime(alert.openedAt)} />
         <Field label="Prazo" value={formatDateTime(alert.dueAt)} />
       </dl>

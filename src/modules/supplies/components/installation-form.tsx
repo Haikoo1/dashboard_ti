@@ -13,7 +13,6 @@ import type { InstallationChoices } from "../queries/installations";
 
 type Props = {
   choices: InstallationChoices;
-  viewerId: number;
   dates: { today: string; oldest: string };
   initial: { printerId: string; replacedId: string; ticket: string };
 };
@@ -21,7 +20,7 @@ type Props = {
 type Item = { type: string; color: string | null };
 const sameKind = (a: Item, b: Item) => a.type === b.type && a.color === b.color;
 
-export function InstallationForm({ choices, viewerId, dates, initial }: Props) {
+export function InstallationForm({ choices, dates, initial }: Props) {
   const [state, action, pending] = useActionState(saveInstallationAction, null);
   const [printerId, setPrinterId] = useState(initial.printerId);
   const [supplyId, setSupplyId] = useState("");
@@ -94,15 +93,6 @@ export function InstallationForm({ choices, viewerId, dates, initial }: Props) {
                 </option>
               ))}
             </datalist>
-          </Field>
-          <Field label="Responsável" invalid={error === "technicianId"}>
-            <select name="technicianId" defaultValue={viewerId} className={inputClass}>
-              {choices.technicians.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
           </Field>
           <div className="sm:col-span-2">
             <Field label="Observações" invalid={error === "notes"}>

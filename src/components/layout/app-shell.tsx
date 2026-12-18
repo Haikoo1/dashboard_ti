@@ -12,7 +12,7 @@ type AppShellProps = {
   date: ReactNode;
   /** Sino de notificações. */
   notifications: ReactNode;
-  /** Seletor do usuário atual. */
+  /** Menu da conta. */
   profile: ReactNode;
 };
 

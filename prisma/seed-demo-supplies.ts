@@ -19,7 +19,7 @@ const EMPTY = "DEMO-H20Y";
 export async function seedDemoSupplyHistory(db: PrismaClient, now = new Date()): Promise<number> {
   if ((await db.stockMovement.count()) > 0) return 0;
   const admin = await db.user.findFirstOrThrow({ where: { role: "ADMIN", active: true }, orderBy: { id: "asc" } });
-  const technicians = await db.user.findMany({ where: { role: "TECNICO", active: true }, orderBy: { id: "asc" } });
+  const technicians = await db.user.findMany({ where: { role: "ADMIN", active: true }, orderBy: { id: "asc" } });
   const supplies = await db.tonerModel.findMany({ orderBy: { id: "asc" }, include: { printers: { where: { active: true } } } });
   const printers = await db.printer.findMany({ where: { status: { not: "INATIVA" } }, orderBy: { id: "asc" } });
   if (supplies.length === 0 || technicians.length === 0) return 0;

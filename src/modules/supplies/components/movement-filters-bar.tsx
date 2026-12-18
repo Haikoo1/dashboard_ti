@@ -67,7 +67,6 @@ export function MovementFiltersBar({ filters, choices }: { filters: MovementFilt
             </option>
           ))}
         </Select>
-        {byId("Responsável", "Todos os responsáveis", filters.actorId, choices.actors, (actorId) => apply({ actorId }))}
         {byId("Impressora", "Todas as impressoras", filters.printerId, choices.printers, (printerId) => apply({ printerId }))}
         {byId("Setor", "Todos os setores", filters.sectorId, choices.sectors, (sectorId) => apply({ sectorId }))}
         <DateInput label="De" value={filters.from} onChange={(from) => apply({ from })} />

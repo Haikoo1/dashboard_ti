@@ -10,7 +10,7 @@ export async function generateMetadata({ params }: PageProps<"/historico/[numero
   return { title: number ? `Histórico ${number}` : "PR não encontrado" };
 }
 
-// Histórico completo de um PR: /historico/PR-2026-0001?aba=responsaveis
+// Histórico completo de um PR: /historico/PR-2026-0001?aba=linha-do-tempo
 // "origem" guarda os filtros da consulta, para o "Voltar" manter a pesquisa.
 export default function HistoricoPrPage({ params, searchParams }: PageProps<"/historico/[numero]">) {
   return (

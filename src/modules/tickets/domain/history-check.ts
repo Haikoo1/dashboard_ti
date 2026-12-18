@@ -15,7 +15,7 @@ export type HistoryTicket = {
   description: string;
   categoryId: number;
   priorityId: number;
-  requesterId: number;
+  requesterId: number | null;
   assigneeId: number | null;
   printerId?: number | null;
   openedAt: Date;

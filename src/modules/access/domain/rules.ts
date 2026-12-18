@@ -1,15 +1,9 @@
 // Regras do cofre de acessos: rótulos, quem pode o quê e os erros do módulo.
-// Sem login real, o papel vem do usuário escolhido no sistema: é controle de perfil, não proteção
-// contra quem altera o cookie (Etapa 12). Por isso o banco REAL também recusa guardar senha
-// (ver identity-trust.ts).
+// O sistema tem um só dono, que entra pelo login. A proteção das senhas reais está em
+// identity-trust.ts (sessão válida) e na senha pedida de novo a cada revelação.
 import type { AccessEventType, AccessVisibility, UserRole } from "@/generated/prisma/enums";
 
 export const ACCESS_VISIBILITIES = ["EQUIPE_TI", "SOMENTE_ADMIN"] as const satisfies readonly AccessVisibility[];
-
-export const VISIBILITY_LABEL: Record<AccessVisibility, string> = {
-  EQUIPE_TI: "Equipe de TI",
-  SOMENTE_ADMIN: "Somente administradores",
-};
 
 /** Nomes dos campos como a auditoria os guarda (lista fechada, igual ao CHECK do banco). */
 export const CHANGE_FIELDS = {
@@ -46,7 +40,7 @@ export function canViewAccess(viewer: Viewer, access: { visibility: AccessVisibi
  * conferência por acesso (visibilidade) continua valendo depois do lock. Testar os dois passos.
  */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- o acesso entra na assinatura para a decisão D2 (ela depende da visibilidade)
-export function canWriteAccess(viewer: Viewer, _access: { visibility: AccessVisibility } | null): boolean {
+export function canWriteAccess(viewer: Viewer, _access: { visibility?: AccessVisibility } | null): boolean {
   return isAdmin(viewer);
 }
 

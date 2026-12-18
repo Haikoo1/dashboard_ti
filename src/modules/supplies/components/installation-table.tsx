@@ -18,12 +18,12 @@ const iconButton = "rounded-md p-1.5 text-faint hover:bg-surface-3 hover:text-te
 
 export function InstallationTable({ items, canVoid, showPrinter = true }: { items: InstallationRow[]; canVoid: boolean; showPrinter?: boolean }) {
   const [notice, setNotice] = useState<string | null>(null);
-  const head = [...(showPrinter ? ["Impressora"] : []), "Suprimento", "Qtd.", "Instalado em", "Responsável", "Situação", "Observações"];
+  const head = [...(showPrinter ? ["Impressora"] : []), "Suprimento", "Qtd.", "Instalado em", "Situação", "Observações"];
   return (
     <>
       {notice && <Notice message={notice} onClose={() => setNotice(null)} />}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[820px] text-left text-xs">
+        <table className="w-full min-w-[720px] text-left text-xs">
           <thead className="text-faint">
             <tr className="border-b border-border">
               {head.map((h) => (
@@ -58,7 +58,6 @@ export function InstallationTable({ items, canVoid, showPrinter = true }: { item
                   </td>
                   <td className="px-3 py-2.5 text-text">{i.quantity}</td>
                   <td className="px-3 py-2.5 whitespace-nowrap text-muted">{formatDate(i.installedAt)}</td>
-                  <td className="px-3 py-2.5 text-muted">{i.technician.name}</td>
                   <td className="max-w-56 px-3 py-2.5 break-words text-muted">
                     {current && <span className="font-medium text-success">Instalado</span>}
                     {i.removedAt && (

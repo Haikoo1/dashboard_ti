@@ -1,7 +1,7 @@
 "use client";
 
 // Abas da Base de Conhecimento. Novas áreas entram aqui conforme forem liberadas.
-import { BookOpen, ClipboardCheck, FolderTree, LayoutDashboard, Layers, Tags } from "lucide-react";
+import { BookOpen, FolderTree, LayoutDashboard, Layers, Tags } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
@@ -9,7 +9,6 @@ import { cn } from "@/lib/cn";
 const TABS = [
   { href: "/base-conhecimento", label: "Início", icon: LayoutDashboard },
   { href: "/base-conhecimento/artigos", label: "Artigos", icon: BookOpen },
-  { href: "/base-conhecimento/revisao", label: "Revisão", icon: ClipboardCheck },
   { href: "/base-conhecimento/categorias", label: "Categorias", icon: FolderTree },
   { href: "/base-conhecimento/tipos", label: "Tipos", icon: Layers },
   { href: "/base-conhecimento/tags", label: "Tags", icon: Tags },

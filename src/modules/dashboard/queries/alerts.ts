@@ -12,7 +12,6 @@ export type OverdueAlert = {
   title: string;
   status: TicketStatus;
   requesterName: string;
-  assigneeName: string | null;
   priority: { name: string; level: number; color: string };
   openedAt: Date;
   dueAt: Date;
@@ -37,8 +36,7 @@ export async function getOverdueAlerts(db: Db, now: Date, limit = 10): Promise<O
       p.numero      AS "number",
       p.titulo      AS "title",
       p.status      AS "status",
-      sol.nome      AS "requesterName",
-      resp.nome     AS "assigneeName",
+      COALESCE(p.solicitante_nome, 'Não informado') AS "requesterName",
       pr.nome       AS "priorityName",
       pr.nivel      AS "priorityLevel",
       pr.cor        AS "priorityColor",
@@ -47,8 +45,6 @@ export async function getOverdueAlerts(db: Db, now: Date, limit = 10): Promise<O
       COUNT(*) OVER ()::int AS "total",
       (COUNT(*) FILTER (WHERE pr.nivel = ${CRITICAL_PRIORITY_LEVEL}) OVER ())::int AS "criticalTotal"
     FROM prs p
-    JOIN usuarios sol ON sol.id = p.solicitante_id
-    LEFT JOIN usuarios resp ON resp.id = p.responsavel_id
     JOIN prioridades pr ON pr.id = p.prioridade_id
     WHERE p.status IN ('ABERTO', 'EM_ANDAMENTO', 'PENDENTE') AND p.prazo_em < ${now}::timestamptz
     ORDER BY pr.nivel ASC, p.prazo_em ASC
@@ -63,7 +59,6 @@ export async function getOverdueAlerts(db: Db, now: Date, limit = 10): Promise<O
       title: r.title,
       status: r.status,
       requesterName: r.requesterName,
-      assigneeName: r.assigneeName,
       priority: { name: r.priorityName, level: r.priorityLevel, color: r.priorityColor },
       openedAt: r.openedAt,
       dueAt: r.dueAt,

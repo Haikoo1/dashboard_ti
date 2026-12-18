@@ -9,6 +9,7 @@
 // - revealSecretAction devolve a senha uma única vez, só a quem pediu, e não chama refresh() nem
 //   revalidate: a resposta não pode carregar uma página renderizada nem ser reaproveitada.
 // - Nada aqui usa `use cache`.
+import { NO_OWNER_MESSAGE } from "@/modules/people/owner";
 import { refresh } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import type { ActionResult } from "@/components/ui/form-dialog";
@@ -17,6 +18,7 @@ import { getCurrentUser } from "@/modules/people/current-user";
 import { AccessError } from "./domain/rules";
 import { archiveAccess, createAccess, reactivateAccess, updateAccess } from "./service/access-service";
 import { createAccessCategory, updateAccessCategory } from "./service/category-service";
+import { confirmLoginPassword } from "@/modules/auth/reauth";
 import { recordSecretCopy, revealSecret } from "./service/reveal-service";
 import { clearAccessSecret, setAccessSecret } from "./service/secret-service";
 
@@ -35,7 +37,6 @@ export async function saveAccessAction(_prev: ActionResult | null, form: FormDat
       description: v.description,
       notes: v.notes,
       categoryId: v.categoryId,
-      visibility: v.visibility as never,
     };
     if (v.id) {
       const saved = await updateAccess(db, actorId, { ...input, id: Number(v.id), expectedUpdatedAt: new Date(v.expectedUpdatedAt) });
@@ -98,7 +99,7 @@ async function run(form: FormData, operation: (actorId: number, values: Values) 
   const echo: Values = Object.fromEntries(Object.entries(values).filter(([key]) => !SECRET_FIELD_NAME.test(key)));
   try {
     const actor = await getCurrentUser();
-    if (!actor) return { ok: false, message: "Escolha quem está usando o sistema no canto superior direito.", values: echo };
+    if (!actor) return { ok: false, message: NO_OWNER_MESSAGE, values: echo };
     const message = await operation(actor.id, values);
     refresh();
     return { ok: true, message };
@@ -121,11 +122,22 @@ function logFailure(e: unknown): void {
 export type RevealResult = { ok: true; secret: string } | { ok: false; message: string };
 export type CopyResult = { ok: boolean; message: string };
 
-/** Chamada só quando a pessoa pede para ver ou copiar. Nada é renderizado nem guardado em cache. */
-export async function revealSecretAction(accessId: number): Promise<RevealResult> {
+const CONFIRMATION_MESSAGE = {
+  wrong: "Senha do login incorreta.",
+  blocked: "Muitas tentativas. Aguarde 15 minutos e tente de novo.",
+  off: "O login não está configurado neste ambiente.",
+} as const;
+/**
+ * Chamada só quando a pessoa pede para ver ou copiar. Nada é renderizado nem guardado em cache.
+ * Exige a senha do login digitada de novo, a cada revelação: um cookie de sessão roubado não basta.
+ * A senha digitada só é comparada com o resumo do ambiente; nunca é registrada nem devolvida.
+ */
+export async function revealSecretAction(accessId: number, loginPassword: string): Promise<RevealResult> {
   try {
     const actor = await getCurrentUser();
-    if (!actor) return { ok: false, message: "Escolha quem está usando o sistema no canto superior direito." };
+    if (!actor) return { ok: false, message: NO_OWNER_MESSAGE };
+    const confirmation = await confirmLoginPassword(typeof loginPassword === "string" ? loginPassword : "");
+    if (confirmation !== "ok") return { ok: false, message: CONFIRMATION_MESSAGE[confirmation] };
     const { secret } = await revealSecret(db, actor.id, { id: accessId });
     return { ok: true, secret };
   } catch (e) {
@@ -140,7 +152,7 @@ export async function revealSecretAction(accessId: number): Promise<RevealResult
 export async function copySecretAction(accessId: number): Promise<CopyResult> {
   try {
     const actor = await getCurrentUser();
-    if (!actor) return { ok: false, message: "Escolha quem está usando o sistema no canto superior direito." };
+    if (!actor) return { ok: false, message: NO_OWNER_MESSAGE };
     await recordSecretCopy(db, actor.id, { id: accessId });
     return { ok: true, message: "Cópia registrada." };
   } catch (e) {

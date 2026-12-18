@@ -8,7 +8,6 @@ import { ClipboardList, Hash, Info, LoaderCircle, Tags, UserRoundCog } from "luc
 import Link from "next/link";
 import { useActionState, useEffect, useState, type ReactNode } from "react";
 import { keepFieldsOnError } from "@/components/ui/form-dialog";
-import type { UserRole } from "@/generated/prisma/enums";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatDuration } from "@/modules/dashboard/domain/format";
 import { TicketPrinterSelect } from "@/modules/printers/components/ticket-printer-select";
@@ -18,11 +17,11 @@ import { LIMITS } from "../domain/rules";
 import { deadlinesAtOpening } from "../domain/sla";
 
 export type NewTicketOptions = {
-  actor: { id: number; name: string; role: UserRole };
-  requesters: { id: number; name: string; sectorName: string }[];
+  /** Nomes já usados, com o setor do último pedido. */
+  requesters: { name: string; sectorId: number }[];
+  sectors: { id: number; name: string }[];
   categories: { id: number; name: string }[];
   priorities: { id: number; name: string; color: string; level: number; responseSlaMinutes: number; resolutionSlaMinutes: number }[];
-  technicians: { id: number; name: string }[];
   printers: TicketPrinterOption[];
   /** Vinda do botão "Abrir PR" na página da impressora. */
   initialPrinterId?: number;
@@ -35,11 +34,10 @@ export function NewTicketForm({ options }: { options: NewTicketOptions }) {
   const [state, formAction, pending] = useActionState(createTicketAction, null);
   const values = state && !state.ok ? state.values : undefined;
   const errorField = state && !state.ok ? state.field : undefined;
-  const isRequester = options.actor.role === "SOLICITANTE";
 
-  const [requesterId, setRequesterId] = useState(values?.requesterId ?? (isRequester ? String(options.actor.id) : ""));
+  const [requesterName, setRequesterName] = useState(values?.requesterName ?? "");
+  const [sectorId, setSectorId] = useState(values?.sectorId ?? "");
   const [priorityId, setPriorityId] = useState(values?.priorityId ?? "");
-  const [assigneeId, setAssigneeId] = useState(values?.assigneeId ?? "");
   const [printerId, setPrinterId] = useState(values?.printerId ?? String(options.initialPrinterId ?? ""));
   const [titleLength, setTitleLength] = useState(values?.title?.length ?? 0);
 
@@ -48,14 +46,21 @@ export function NewTicketForm({ options }: { options: NewTicketOptions }) {
   if (values !== lastValues) {
     setLastValues(values);
     if (values) {
-      setRequesterId(values.requesterId ?? requesterId);
+      setRequesterName(values.requesterName ?? "");
+      setSectorId(values.sectorId ?? "");
       setPriorityId(values.priorityId ?? "");
-      setAssigneeId(values.assigneeId ?? "");
       setPrinterId(values.printerId ?? "");
     }
   }
 
-  const requester = options.requesters.find((r) => r.id === (isRequester ? options.actor.id : Number(requesterId)));
+  const sectorName = options.sectors.find((s) => String(s.id) === sectorId)?.name;
+
+  // Nome já conhecido traz o setor do último pedido (que ainda pode ser trocado).
+  function changeRequester(name: string) {
+    setRequesterName(name);
+    const known = options.requesters.find((r) => r.name.toLocaleLowerCase("pt-BR") === name.trim().toLocaleLowerCase("pt-BR"));
+    if (known && options.sectors.some((s) => s.id === known.sectorId)) setSectorId(String(known.sectorId));
+  }
   const priority = options.priorities.find((p) => String(p.id) === priorityId);
 
   return (
@@ -100,31 +105,39 @@ export function NewTicketForm({ options }: { options: NewTicketOptions }) {
           />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Solicitante" required invalid={errorField === "requesterId"}>
-            {isRequester ? (
-              <>
-                <input type="hidden" name="requesterId" value={options.actor.id} />
-                <div className={cn(input, "text-muted")}>{options.actor.name} (você)</div>
-              </>
-            ) : (
-              <select name="requesterId" required value={requesterId} onChange={(e) => setRequesterId(e.target.value)} className={input}>
-                <option value="" disabled>
-                  Escolha quem está pedindo…
-                </option>
-                {options.requesters.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} — {r.sectorName}
-                  </option>
-                ))}
-              </select>
-            )}
+          <Field label="Solicitante" required invalid={errorField === "requesterName"} hint="Digite o nome de quem está pedindo.">
+            <input
+              name="requesterName"
+              required
+              minLength={2}
+              maxLength={150}
+              list="solicitantes"
+              autoComplete="off"
+              value={requesterName}
+              onChange={(e) => changeRequester(e.target.value)}
+              className={input}
+            />
+            <datalist id="solicitantes">
+              {options.requesters.map((r) => (
+                <option key={r.name} value={r.name} />
+              ))}
+            </datalist>
           </Field>
-          <Field label="Setor solicitante" hint="Preenchido pelo cadastro do solicitante e registrado no PR.">
-            <div className={cn(input, requester ? "text-text" : "text-faint")}>{requester?.sectorName ?? "—"}</div>
+          <Field label="Setor solicitante" required invalid={errorField === "sectorId"}>
+            <select name="sectorId" required value={sectorId} onChange={(e) => setSectorId(e.target.value)} className={input}>
+              <option value="" disabled>
+                Escolha o setor…
+              </option>
+              {options.sectors.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
           </Field>
         </div>
         <Field label="Impressora" invalid={errorField === "printerId"} hint="Opcional: escolha quando o chamado for sobre uma impressora.">
-          <TicketPrinterSelect options={options.printers} sectorName={requester?.sectorName} value={printerId} onChange={(e) => setPrinterId(e.target.value)} className={input} />
+          <TicketPrinterSelect options={options.printers} sectorName={sectorName} value={printerId} onChange={(e) => setPrinterId(e.target.value)} className={input} />
         </Field>
       </Section>
 
@@ -179,38 +192,9 @@ export function NewTicketForm({ options }: { options: NewTicketOptions }) {
 
       {/* Atendimento */}
       <Section icon={<UserRoundCog className="size-4" />} title="Atendimento">
-        <div className="grid gap-4 sm:grid-cols-2">
-          {isRequester ? (
-            <Field label="Responsável técnico" hint="Definido pela equipe de TI.">
-              <div className={cn(input, "text-faint")}>A definir</div>
-            </Field>
-          ) : (
-            <Field label="Responsável técnico" hint="Opcional: pode ser atribuído depois." invalid={errorField === "assigneeId"}>
-              <div className="flex gap-2">
-                <select name="assigneeId" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} className={input}>
-                  <option value="">Sem responsável (atribuir depois)</option>
-                  {options.technicians.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-                {options.technicians.some((t) => t.id === options.actor.id) && assigneeId !== String(options.actor.id) && (
-                  <button
-                    type="button"
-                    onClick={() => setAssigneeId(String(options.actor.id))}
-                    className="shrink-0 rounded-lg border border-border-strong px-3 text-xs font-medium text-muted hover:border-gold-line hover:text-text"
-                  >
-                    Atribuir a mim
-                  </button>
-                )}
-              </div>
-            </Field>
-          )}
-          <Field label="Status inicial">
-            <div className={cn(input, "text-muted")}>Aberto</div>
-          </Field>
-        </div>
+        <Field label="Status inicial">
+          <div className={cn(input, "text-muted sm:max-w-sm")}>Aberto</div>
+        </Field>
         <DeadlinePreview priority={priority} />
       </Section>
 

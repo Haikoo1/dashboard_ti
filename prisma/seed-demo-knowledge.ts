@@ -3,7 +3,6 @@
 // Tudo gravado pelos services da aplicação. Sem sorteio.
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { changeArticleStatus, createArticle, updateArticle } from "../src/modules/knowledge/service/article-service";
-import { createSuggestion, decideSuggestion } from "../src/modules/knowledge/service/review-service";
 
 type Spec = {
   title: string;
@@ -16,7 +15,7 @@ type Spec = {
   featured?: boolean;
   views?: number;
   /** Situação final do artigo. */
-  final: "PUBLICADO" | "EM_REVISAO" | "RASCUNHO" | "ARQUIVADO";
+  final: "PUBLICADO" | "RASCUNHO" | "ARQUIVADO";
   /** Texto corrigido depois da publicação (gera a versão 2). */
   revision?: { content: string; note: string };
 };
@@ -139,7 +138,7 @@ Se nada funcionar, abra um PR com o modelo e o número de patrimônio.`,
     category: "Procedimentos gerais",
     tags: "inventário, padrão, nomes",
     visibility: "EQUIPE_TI",
-    final: "EM_REVISAO",
+    final: "RASCUNHO",
     content: `Use o formato **SETOR-TIPO-NN**, por exemplo \`FIN-NB-03\` para o terceiro notebook do Financeiro.
 
 Impressoras seguem \`IMP-NN\`.`,
@@ -175,7 +174,7 @@ Depende da prioridade: críticas respondem em até 1 hora.`,
 export async function seedDemoKnowledge(db: PrismaClient, now = new Date()): Promise<number> {
   if ((await db.kbArticle.count()) > 0) return 0;
   const admin = await db.user.findFirstOrThrow({ where: { role: "ADMIN", active: true }, orderBy: { id: "asc" } });
-  const technicians = await db.user.findMany({ where: { role: "TECNICO", active: true }, orderBy: { id: "asc" } });
+  const technicians = await db.user.findMany({ where: { role: "ADMIN", active: true }, orderBy: { id: "asc" } });
   if (technicians.length === 0) return 0;
   const types = new Map((await db.kbType.findMany()).map((t) => [t.name, t.id]));
   const categories = new Map((await db.kbCategory.findMany()).map((c) => [c.name, c.id]));
@@ -197,7 +196,6 @@ export async function seedDemoKnowledge(db: PrismaClient, now = new Date()): Pro
     const article = await createArticle(db, author.id, base);
     created++;
 
-    if (spec.final === "EM_REVISAO") await changeArticleStatus(db, author.id, { id: article.id, to: "EM_REVISAO" }, { now });
     if (spec.final === "PUBLICADO" || spec.final === "ARQUIVADO") {
       await changeArticleStatus(db, admin.id, { id: article.id, to: "PUBLICADO" }, { now });
       if (spec.revision) {
@@ -207,31 +205,9 @@ export async function seedDemoKnowledge(db: PrismaClient, now = new Date()): Pro
       if (spec.final === "ARQUIVADO") await changeArticleStatus(db, admin.id, { id: article.id, to: "ARQUIVADO" }, { now });
     }
   }
-  await seedDemoSuggestions(db, admin.id, technicians.map((t) => t.id), now);
   await seedDemoTicketLinks(db, admin.id);
   await seedDemoEquipmentLinks(db);
   return created;
-}
-
-/** Uma sugestão pendente e uma recusada, para a fila de revisão não aparecer vazia na demonstração. */
-async function seedDemoSuggestions(db: PrismaClient, adminId: number, technicianIds: number[], now: Date) {
-  const articles = await db.kbArticle.findMany({ where: { status: "PUBLICADO" }, orderBy: { id: "asc" }, take: 2 });
-  for (const [i, article] of articles.entries()) {
-    const author = technicianIds.find((id) => id !== article.authorId);
-    if (!author) return;
-    const suggestion = await createSuggestion(db, author, {
-      articleId: article.id,
-      title: article.title,
-      summary: article.summary,
-      content: `${article.content}
-
-## Observação da equipe
-
-Confirme o resultado com o usuário antes de encerrar o atendimento.`,
-      reason: i === 0 ? "Incluir a orientação de confirmar com o usuário antes de encerrar" : "Acrescentar o passo de confirmação ao final",
-    });
-    if (i === 1) await decideSuggestion(db, adminId, { id: suggestion.id, decision: "RECUSAR", note: "Esse passo já está no procedimento de atendimento" }, { now });
-  }
 }
 
 /** Liga os artigos publicados a PRs concluídos que tratam do mesmo assunto (só referência; os PRs não mudam). */

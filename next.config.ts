@@ -27,7 +27,7 @@ const nextConfig: NextConfig = {
   redirects() {
     return [
       { source: "/", destination: "/dashboard", permanent: false },
-      { source: "/configuracoes", destination: "/configuracoes/usuarios", permanent: false },
+      { source: "/configuracoes", destination: "/configuracoes/setores", permanent: false },
     ];
   },
   turbopack: {

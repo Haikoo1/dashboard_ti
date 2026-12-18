@@ -12,7 +12,6 @@ import { parseIsoDate, zonedMidnight } from "@/lib/time-zone";
 import {
   DEFAULT_DIRECTION,
   listFiltersToQuery,
-  NO_ASSIGNEE,
   SITUATION_LABEL,
   SITUATIONS,
   SORT_LABEL,
@@ -130,19 +129,6 @@ export function ListFiltersBar({
           {options.categories.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
-            </option>
-          ))}
-        </Select>
-        <Select
-          label="Responsável"
-          value={filters.assignee}
-          onChange={(v) => apply({ assignee: v === "" ? undefined : v === NO_ASSIGNEE ? NO_ASSIGNEE : Number(v) })}
-        >
-          <option value={NO_ASSIGNEE}>Sem responsável</option>
-          {options.assignees.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name}
-              {!u.active && " (inativo)"}
             </option>
           ))}
         </Select>

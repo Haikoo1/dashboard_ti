@@ -8,20 +8,20 @@ depende de nenhum serviço de fora para funcionar.
 
 | Módulo | Para que serve |
 |---|---|
-| Dashboard | Ver de relance o volume de chamados, atrasos, desempenho da equipe e tempos de atendimento |
+| Dashboard | Ver de relance o volume de chamados, atrasos, desempenho e tempos de atendimento |
 | PRs (Pedidos de Requisição) | Abrir, atender e encerrar chamados, com prazos e linha do tempo |
 | Histórico | Consultar o que já foi atendido, achar soluções antigas, enxergar problemas repetidos e exportar relatórios |
 | Impressoras | Manter o cadastro dos equipamentos, manutenções e chamados de cada um |
 | Toners | Controlar modelos, estoque, movimentações e trocas nas impressoras |
-| Acessos | Cadastrar os acessos da equipe (endereço, usuário e senha cifrada) e ver quem consultou cada um |
+| Base de conhecimento | Escrever e consultar artigos de solução (problema, causa, passo a passo), ligados a chamados e impressoras |
+| Acessos | Guardar os seus acessos (endereço, usuário e senha cifrada) e ver quando cada senha foi consultada |
 | Notificações | Ser avisado de chamado atrasado, toner acabando e manutenção parada |
 | TVs | Controlar os painéis exibidos nas TVs: trocar de tela, pausar, recarregar e mudar o tempo de rotação |
 
 Os itens do menu marcados como "Em breve" ainda não existem.
 
-> **Atenção:** o [login](#login) é um só, para o dono do sistema. Quem entrou pode escolher qualquer
-> usuário: a escolha serve para registrar quem fez cada ação, e não para separar permissões entre
-> pessoas. O cofre de [Acessos](#acessos-cofre-de-senhas) ainda **não guarda senhas verdadeiras**.
+> **Atenção:** o [login](#login) é um só, para o dono do sistema, que é a única conta. O cofre de [Acessos](#acessos-cofre-de-senhas) guarda senhas verdadeiras só no ambiente com a
+> chave do cofre, e pede a senha do login de novo a cada vez que uma senha é mostrada.
 
 ## Instalação
 
@@ -107,15 +107,9 @@ Acesse http://localhost:3000. Para encerrar, aperte `Ctrl+C` no terminal.
 
 ## Primeiro acesso
 
-O banco real começa vazio. Em **Configurações → Usuários e setores**:
-
-1. cadastre os setores da empresa;
-2. cadastre um administrador (ele vira o usuário atual na hora);
-3. cadastre os técnicos e os solicitantes.
-
-Enquanto não houver um administrador ativo, qualquer pessoa pode cadastrar. Depois, só administradores.
-O sistema não exclui usuários nem setores: você os desativa. Para trocar de usuário, use o seletor no
-canto superior direito.
+Configure o [login](#login) e entre. A sua conta é criada sozinha no primeiro acesso, com o nome de usuário
+do login. Depois, em **Configurações**, cadastre os setores da empresa. O sistema não exclui setores: você os
+desativa.
 
 ## Login
 
@@ -129,13 +123,13 @@ npm run login:senha
 Cole no `.env` as três linhas que aparecerem (`LOGIN_USUARIO`, `LOGIN_SENHA_HASH` e `SESSAO_SEGREDO`) e
 reinicie o sistema. A senha não é gravada em lugar nenhum, só um resumo dela.
 
-- Em `npm run dev`, sem essas linhas o sistema abre sem pedir senha.
-- Em `npm start` ou numa hospedagem, sem essas linhas o sistema **não abre**.
-- A sessão dura sete dias. Para sair, use **Sair do sistema** no menu do usuário, no canto superior direito.
+- Sem essas linhas o sistema **não abre**, nem no seu computador nem numa hospedagem.
+- A sessão dura oito horas. Para sair, use **Sair do sistema** no menu do usuário, no canto superior direito.
 - Esqueceu a senha? Rode o comando de novo e troque as três linhas. Quem estava conectado cai.
 - Depois de cinco senhas erradas, o endereço fica bloqueado por 15 minutos. Na Vercel esse bloqueio é parcial
-  (a contagem se perde quando o servidor reinicia): crie também uma regra de limite para `/login` no
-  **Firewall** do projeto.
+  (a contagem se perde quando o servidor reinicia): crie também regras de limite no
+  **Firewall** do projeto, para `POST` em `/login` e para `POST` em `/acessos/*` (a confirmação da senha ao
+  mostrar uma senha do cofre usa o mesmo freio, mas ele também é parcial).
 
 ## Hospedagem na Vercel
 
@@ -186,7 +180,7 @@ sozinha.
 
 ## Quer só conhecer? Use a demonstração
 
-A demonstração enche um banco separado com dados fictícios: usuários, milhares de chamados, impressoras e
+A demonstração enche um banco separado com dados fictícios: milhares de chamados, impressoras e
 quase um ano de movimentação de toners.
 
 ```powershell
@@ -248,7 +242,7 @@ New-Item -ItemType Directory -Force backups
 & "C:\Program Files\PostgreSQL\18\bin\pg_dump.exe" -h localhost -p 5433 -U gestao_ti -Fc -f backups\gestao_ti.dump gestao_ti
 ```
 
-Se você tiver uma chave do cofre no `.env` (`ACESSOS_CHAVE`), guarde uma cópia dela **separada** do backup,
+Se você usar a chave do cofre (`ACESSOS_CHAVE`), guarde uma cópia dela **separada** do backup,
 por exemplo num gerenciador de senhas. O backup do banco só tem as senhas cifradas: sem a chave, ninguém
 as recupera.
 
@@ -287,15 +281,11 @@ Se o banco não ligar, o motivo costuma estar em `.pgdata/server.log`.
 
 ## Como cada módulo funciona
 
-### Perfis
+### Quem usa o sistema
 
-| Perfil | O que pode fazer |
-|---|---|
-| Administrador | Tudo, inclusive cadastros, catálogos, ajustes de estoque e estornos |
-| Técnico | Atender chamados, cuidar de status, local, rede e manutenção das impressoras, registrar movimentações e trocas de toner, consultar os acessos liberados para a equipe |
-| Solicitante | Abrir chamados no próprio nome e comentar neles. Não acessa Histórico, Impressoras, Toners nem Acessos |
-
-Ao abrir um chamado, o solicitante pode indicar a impressora, sem ver os dados de rede.
+O sistema é de uma pessoa só: o dono, que entra pelo [login](#login). Não existe cadastro de usuários,
+convite, perfis nem permissões, e o login não aceita nenhuma outra conta. Quem pede um chamado
+(o solicitante) não entra no sistema: você digita o nome dele ao abrir o chamado.
 
 ### PRs (chamados)
 
@@ -309,13 +299,13 @@ Cada chamado recebe um número no formato `PR-AAAA-NNNN`, que recomeça a cada a
 
 - **Status:** Aberto, Em andamento e Pendente são os chamados em atendimento. Concluído e Cancelado
   encerram o chamado, que a partir daí aceita só comentários.
-- **Responsável:** técnico ou administrador ativo. Quem inicia um chamado sem responsável assume. Para
-  concluir é preciso ter um.
+- **Responsável:** sempre você. Ao iniciar, pausar ou concluir um chamado, ele passa a ser seu.
+- **Solicitante:** o nome digitado na abertura. Ele não tem conta.
 - **Prazos:** contam da abertura, conforme a prioridade. Se a prioridade ficar mais urgente, o prazo
   nunca aumenta. Se ficar menos urgente, vale abertura mais o novo prazo. A primeira resposta já dada não muda.
 - **Próximo do vencimento:** resta 25% ou menos do prazo.
 - **Reabertura:** só chamados concluídos há até 30 dias, com justificativa.
-- **Setor:** fica o do solicitante no dia da abertura.
+- **Setor:** o escolhido na abertura. Ele não muda depois.
 - **Edição ao mesmo tempo:** se alguém alterar o chamado enquanto você preenche um formulário, o sistema
   recusa a gravação e mostra a versão atual.
 - **Registro:** cada ação vira um evento, gravado junto com a alteração. O Dashboard usa esses eventos
@@ -323,7 +313,7 @@ Cada chamado recebe um número no formato `PR-AAAA-NNNN`, que recomeça a cada a
 
 ### Dashboard
 
-Os cartões, alertas, atividades e técnicos levam à listagem já filtrada. Você escolhe o período (7, 30
+Os cartões, alertas e atividades levam à listagem já filtrada. Você escolhe o período (7, 30
 ou 90 dias, este ano ou personalizado), e a escolha fica no endereço (`/dashboard?periodo=90d&agrupar=mes`).
 
 - Todas as datas seguem o horário de Cuiabá (UTC−4).
@@ -331,24 +321,24 @@ ou 90 dias, este ano ou personalizado), e a escolha fica no endereço (`/dashboa
   atrasados mostram a situação no fim dele. Para períodos passados, esses cartões não abrem a listagem.
 - A comparação usa o período anterior de mesma duração. Sem dados antes, aparece "Sem base de comparação".
 - Prazos de resolução cadastrados: Crítica 4h, Alta 8h, Média 24h, Baixa 72h.
-- A primeira resposta é a primeira ação de alguém que não seja o solicitante.
+- A primeira resposta é a sua primeira ação no chamado (assumir, comentar ou mudar o status).
 - Os tempos contam noites, fins de semana e feriados.
 - Alertas e atividades mostram sempre o agora, qualquer que seja o filtro.
 
 ### Histórico
 
-Consulta do que já aconteceu, somente leitura, para a equipe de TI.
+Consulta do que já aconteceu, somente leitura.
 
 | Aba | O que você encontra |
 |---|---|
 | Consulta (`/historico`) | Qualquer chamado, com filtros rápidos e pesquisa sem depender de acentos |
-| Detalhe (`/historico/PR-2026-0001`) | Tempos, linha do tempo, responsáveis, prioridades, comentários e soluções |
+| Detalhe (`/historico/PR-2026-0001`) | Tempos, linha do tempo, prioridades, comentários e soluções |
 | Soluções (`/historico/solucoes`) | O que já foi tentado, inclusive soluções que não resolveram |
 | Recorrentes (`/historico/recorrentes`) | Chamados com títulos parecidos, que indicam problema repetido |
 | Estatísticas (`/historico/estatisticas`) | Indicadores, gráficos e comparação entre períodos |
 
 Cada aba e cada chamado exportam para **Excel** e **PDF** (até 10.000 linhas no Excel e 500 por tabela
-no PDF, com aviso). Comentários internos só aparecem para a equipe de TI, inclusive nos arquivos.
+no PDF, com aviso). Os comentários internos também vão para os arquivos.
 
 ### Impressoras
 
@@ -384,7 +374,7 @@ Vale para toners e outros suprimentos (cartuchos de tinta, cilindros, unidades d
 mínimo e informe o saldo inicial. A partir daí o saldo muda com cada movimentação.
 
 **Quem faz o quê:** o administrador cadastra, define compatibilidade e mínimo, informa o saldo inicial,
-ajusta pela contagem, estorna e anula. O técnico registra entradas, instalações, transferências,
+ajusta pela contagem, estorna e anula. Você registra entradas, instalações, transferências,
 devoluções e descartes.
 
 #### Estoque e movimentações
@@ -427,24 +417,29 @@ Os alertas aparecem na tela. "Sem estoque" e "Abaixo do mínimo" também viram
 [notificações](#notificações). O sistema não envia e-mail nem mensagens, e não faz compras nem cadastra
 fornecedores.
 
+### Base de conhecimento
+
+Artigos de solução escritos por você, com categoria, tipo e tags, que também aparecem nos chamados e nas
+impressoras relacionados.
+
+- **Status:** Rascunho, Publicado e Arquivado. Arquivar não apaga, e o artigo arquivado volta como rascunho.
+- **Versões:** cada edição guarda uma versão; dá para ver o histórico e restaurar uma antiga (cria uma versão nova).
+- Não há fila de revisão, sugestões nem avaliações: o sistema tem um só autor.
+
 ### Acessos (cofre de senhas)
 
 Cada acesso tem nome, categoria, endereço, usuário, descrição, observações e, se for o caso, uma senha.
 
-> **Hoje o cofre não aceita senhas no banco real.** O login atual é um só e não identifica cada pessoa:
-> quem entrou pode se passar por qualquer usuário. No banco real dá para cadastrar tudo, menos a senha.
-> Guardar e mostrar senhas funciona só na demonstração, com dados inventados. Não cadastre credenciais
-> verdadeiras lá.
+> **Senhas no banco real.** Só funcionam com três proteções juntas: (1) a chave `ACESSOS_CHAVE` cadastrada
+> **só em Production** na Vercel, com uma cópia fora dela; (2) sessão de login válida (8 horas); (3) a senha do
+> login digitada de novo a cada vez que uma senha é mostrada ou copiada (5 erros bloqueiam por 15 minutos).
+> Sem a chave, o cofre fica fechado. Na demonstração, use só dados inventados.
 
-| Perfil | No cofre |
-|---|---|
-| Administrador | Cadastra, edita, arquiva, guarda, troca e apaga senhas, e vê o histórico |
-| Técnico | Consulta, mostra e copia os acessos marcados como "Equipe de TI" |
-| Solicitante | Não entra |
+Só o dono, já logado, mexe no cofre: cadastra, edita, arquiva, guarda, troca e apaga senhas, e vê o histórico.
 
 Como a senha é protegida:
 
-- ela é cifrada (AES-256-GCM) antes de ir para o banco, com uma chave que fica só no `.env`;
+- ela é cifrada (AES-256-GCM) antes de ir para o banco, com uma chave que fica só nas variáveis de ambiente de Production da Vercel (e numa cópia sua, fora dela);
 - não vem junto com a página: só aparece quando alguém clica em **Mostrar** ou **Copiar**, e some da tela
   em 30 segundos;
 - cada senha mostrada e cada alteração fica registrada com quem fez e quando, num histórico que o sistema
@@ -454,7 +449,9 @@ Como a senha é protegida:
 
 O que isso **não** protege:
 
-- quem tem acesso ao computador tem acesso ao `.env` (a chave) e ao banco;
+- quem tem acesso ao painel da Vercel e ao banco ao mesmo tempo consegue decifrar as senhas;
+- o navegador pode preencher sozinho a senha do login no campo de confirmação: com o navegador
+  destravado e a sessão aberta, essa confirmação não protege;
 - só a senha é cifrada. Nome, endereço, usuário, descrição e observações ficam em texto aberto: não
   escreva segredo nesses campos;
 - uma senha copiada fica na área de transferência do Windows, e no histórico dela (Win+V) se ele estiver
@@ -535,7 +532,7 @@ Next.js 16, React 19, TypeScript, Tailwind CSS 4, Prisma 7, PostgreSQL, Recharts
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | Inicia em modo de desenvolvimento |
-| `npm run build` / `npm start` | Gera e inicia a versão final (exige o login configurado) |
+| `npm run build` / `npm start` | Gera e inicia a versão final (exige o login configurado, também no `npm run dev`) |
 | `npm run login:senha` | Gera as três linhas do login |
 | `npm run lint` | Confere o padrão do código |
 | `npm run typecheck` | Confere os tipos (rode depois do `build` em uma cópia nova) |

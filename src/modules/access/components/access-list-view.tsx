@@ -12,7 +12,7 @@ import { PrintersNotice } from "@/modules/printers/components/printers-access";
 import { AccessError } from "../domain/rules";
 import { listAccessCategories, listAccesses, type AccessPage } from "../queries/accesses";
 import { VaultAccessDenied, VaultBanner, getVaultAccess } from "./access-gate";
-import { AccessStatusBadge, SecretBadge, VisibilityBadge } from "./badges";
+import { AccessStatusBadge, SecretBadge } from "./badges";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -160,7 +160,6 @@ export async function AccessListView({ searchParams }: { searchParams: SearchPar
                       </Link>
                       <span className="mt-1 flex flex-wrap gap-1.5">
                         {item.status === "ARQUIVADO" && <AccessStatusBadge status={item.status} />}
-                        {item.visibility === "SOMENTE_ADMIN" && <VisibilityBadge visibility={item.visibility} />}
                       </span>
                       {item.description && <p className="mt-1 max-w-xs truncate text-faint">{item.description}</p>}
                     </td>

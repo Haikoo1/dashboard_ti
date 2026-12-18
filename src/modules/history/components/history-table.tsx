@@ -1,5 +1,5 @@
 // Tabela da consulta histórica.
-import { RotateCcw, UsersRound } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
@@ -21,7 +21,6 @@ export function HistoryTable({ items, origin }: { items: HistoryListItem[]; orig
             <Th>Setor</Th>
             <Th>Categoria</Th>
             <Th>Prioridade</Th>
-            <Th>Responsável</Th>
             <Th>Status</Th>
             <Th>Abertura</Th>
             <Th>Encerramento</Th>
@@ -51,18 +50,12 @@ function Row({ item: t, origin }: { item: HistoryListItem; origin: string }) {
         <Link href={href} tabIndex={-1} className="line-clamp-2 font-medium text-text hover:text-gold" title={t.title}>
           {t.title}
         </Link>
-        {(t.reopened || t.assignments > 1) && (
+        {t.reopened && (
           <span className="mt-1 flex flex-wrap gap-1">
             {t.reopened && (
               <Tag title="Reaberto ao menos uma vez" className="bg-warning/12 text-warning">
                 <RotateCcw className="size-3" aria-hidden />
                 Reaberto
-              </Tag>
-            )}
-            {t.assignments > 1 && (
-              <Tag title={`${t.assignments} atribuições de responsável`} className="bg-info/12 text-info">
-                <UsersRound className="size-3" aria-hidden />
-                {t.assignments} atribuições
               </Tag>
             )}
           </span>
@@ -74,20 +67,6 @@ function Row({ item: t, origin }: { item: HistoryListItem; origin: string }) {
       <td className="px-3 py-2.5">
         <PriorityTag priority={t.priority} />
       </td>
-      <Td>
-        {t.assignee ? (
-          <>
-            {t.assignee.name}
-            {!t.assignee.current && (
-              <span className="ml-1 text-[10px] text-faint" title="Responsável removido; este foi o último registrado">
-                (último)
-              </span>
-            )}
-          </>
-        ) : (
-          <span className="text-faint">Nunca atribuído</span>
-        )}
-      </Td>
       <td className="px-3 py-2.5">
         <StatusBadge status={t.status} />
       </td>

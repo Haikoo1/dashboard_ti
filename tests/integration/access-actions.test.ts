@@ -28,6 +28,11 @@ vi.mock("@/modules/people/current-user", () => ({
   },
 }));
 
+// A senha do login (confirmação a cada revelação) é simulada: só a senha fictícia abaixo confere.
+const LOGIN_PASSWORD = "Login-Fict1cio#2026";
+vi.mock("@/modules/auth/reauth", () => ({
+  confirmLoginPassword: async (password: string) => (password === "Login-Fict1cio#2026" ? "ok" : "wrong"),
+}));
 import { db } from "@/lib/db";
 import {
   changeAccessStatusAction,
@@ -86,14 +91,22 @@ const make = (extra: Record<string, unknown> = {}, secret?: string) =>
 const events = (type: string) => db.accessEvent.findMany({ where: { type: type as never }, orderBy: { id: "asc" } });
 
 describe("revelar e copiar", () => {
+  it("sem a senha do login certa, nada é revelado nem registrado", async () => {
+    const a = await make({}, PASSWORD);
+    state.userId = ids.admin;
+    for (const bad of ["", "errada", "x".repeat(300)]) {
+      expect(await revealSecretAction(a.id, bad)).toEqual({ ok: false, message: "Senha do login incorreta." });
+    }
+    expect((await events("SENHA_REVELADA")).length).toBe(0);
+  });
   it("devolve a senha a quem pode e registra; sem usuário escolhido, não devolve", async () => {
     const a = await make({}, PASSWORD);
     state.userId = ids.tech;
-    expect(await revealSecretAction(a.id)).toEqual({ ok: true, secret: PASSWORD });
+    expect(await revealSecretAction(a.id, LOGIN_PASSWORD)).toEqual({ ok: true, secret: PASSWORD });
     state.userId = ids.admin;
-    expect(await revealSecretAction(a.id)).toEqual({ ok: true, secret: PASSWORD });
+    expect(await revealSecretAction(a.id, LOGIN_PASSWORD)).toEqual({ ok: true, secret: PASSWORD });
     state.userId = 0;
-    const none = await revealSecretAction(a.id);
+    const none = await revealSecretAction(a.id, LOGIN_PASSWORD);
     expect(none.ok).toBe(false);
     expect(JSON.stringify(none)).not.toContain(PASSWORD);
     expect((await events("SENHA_REVELADA")).map((e) => e.actorId)).toEqual([ids.tech, ids.admin]);
@@ -102,7 +115,7 @@ describe("revelar e copiar", () => {
   it("revelar NUNCA atualiza a página (sem refresh); salvar atualiza", async () => {
     const a = await make({}, PASSWORD);
     state.userId = ids.admin;
-    await revealSecretAction(a.id);
+    await revealSecretAction(a.id, LOGIN_PASSWORD);
     await copySecretAction(a.id);
     expect(state.refresh).not.toHaveBeenCalled();
     await changeAccessStatusAction(null, form({ id: String(a.id), expectedUpdatedAt: a.updatedAt.toISOString(), to: "ARQUIVADO" }));
@@ -112,12 +125,12 @@ describe("revelar e copiar", () => {
   it("técnico em acesso 'Somente administradores' recebe a MESMA resposta de um id que não existe; solicitante é negado", async () => {
     const hidden = await make({ visibility: "SOMENTE_ADMIN" }, PASSWORD);
     state.userId = ids.tech;
-    const forbidden = await revealSecretAction(hidden.id);
-    const missing = await revealSecretAction(999_999);
+    const forbidden = await revealSecretAction(hidden.id, LOGIN_PASSWORD);
+    const missing = await revealSecretAction(999_999, LOGIN_PASSWORD);
     expect(forbidden).toEqual(missing);
     expect(forbidden.ok).toBe(false);
     state.userId = ids.requester;
-    const denied = await revealSecretAction(hidden.id);
+    const denied = await revealSecretAction(hidden.id, LOGIN_PASSWORD);
     expect(denied.ok).toBe(false);
     expect(JSON.stringify([forbidden, denied])).not.toContain(PASSWORD);
   });
@@ -125,7 +138,7 @@ describe("revelar e copiar", () => {
   it("entrada inválida (não é número) é recusada sem erro cru", async () => {
     state.userId = ids.admin;
     for (const bad of ["1", null, undefined, 1.5, -2, 3_000_000_000]) {
-      const result = await revealSecretAction(bad as never);
+      const result = await revealSecretAction(bad as never, LOGIN_PASSWORD);
       expect(result.ok).toBe(false);
     }
     expect((await copySecretAction("1" as never)).ok).toBe(false);
@@ -138,7 +151,7 @@ describe("revelar e copiar", () => {
     expect(await events("SENHA_COPIADA")).toHaveLength(1);
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("VITEST", "");
-    const blocked = await revealSecretAction(a.id);
+    const blocked = await revealSecretAction(a.id, LOGIN_PASSWORD);
     expect(blocked.ok).toBe(false);
     expect(JSON.stringify(blocked)).not.toContain(PASSWORD);
   });
@@ -150,7 +163,7 @@ describe("revelar e copiar", () => {
     const cipher = (await db.accessSecret.findUniqueOrThrow({ where: { accessId: a.id }, select: { encrypted: true } })).encrypted;
     await db.accessSecret.update({ where: { accessId: b.id }, data: { encrypted: cipher } });
     state.userId = ids.admin;
-    const result = await revealSecretAction(b.id);
+    const result = await revealSecretAction(b.id, LOGIN_PASSWORD);
     expect(result.ok).toBe(false);
     expect(JSON.stringify([result, log.mock.calls])).not.toMatch(new RegExp(`${PASSWORD}|${OTHER}|${cipher}`));
   });
@@ -178,7 +191,7 @@ describe("salvar com senha: ela não volta no resultado", () => {
     expect(state.redirect).toHaveBeenCalledWith(`/acessos/${saved.id}?salvo=1`);
     const stored = await db.accessSecret.findUniqueOrThrow({ where: { accessId: saved.id }, select: { encrypted: true } });
     expect(stored.encrypted).not.toContain(PASSWORD);
-    expect(await revealSecretAction(saved.id)).toEqual({ ok: true, secret: PASSWORD });
+    expect(await revealSecretAction(saved.id, LOGIN_PASSWORD)).toEqual({ ok: true, secret: PASSWORD });
   });
 
   it("técnico não cadastra: recusado, sem senha no retorno e nada gravado", async () => {
@@ -208,9 +221,9 @@ describe("trocar e apagar a senha", () => {
     expect(tooLong.ok).toBe(false);
     expect(tooLong.values).not.toHaveProperty("secret");
     expect(await setSecretAction(null, form({ id: String(a.id), secret: OTHER }))).toMatchObject({ ok: true, message: "Senha trocada." });
-    expect(await revealSecretAction(a.id)).toEqual({ ok: true, secret: OTHER });
+    expect(await revealSecretAction(a.id, LOGIN_PASSWORD)).toEqual({ ok: true, secret: OTHER });
     expect(await clearSecretAction(null, form({ id: String(a.id) }))).toMatchObject({ ok: true });
-    expect((await revealSecretAction(a.id)).ok).toBe(false);
+    expect((await revealSecretAction(a.id, LOGIN_PASSWORD)).ok).toBe(false);
   });
 
   it("técnico não troca nem apaga", async () => {
@@ -219,7 +232,7 @@ describe("trocar e apagar a senha", () => {
     expect((await setSecretAction(null, form({ id: String(a.id), secret: OTHER }))).ok).toBe(false);
     expect((await clearSecretAction(null, form({ id: String(a.id) }))).ok).toBe(false);
     state.userId = ids.admin;
-    expect(await revealSecretAction(a.id)).toEqual({ ok: true, secret: PASSWORD });
+    expect(await revealSecretAction(a.id, LOGIN_PASSWORD)).toEqual({ ok: true, secret: PASSWORD });
   });
 });
 
@@ -252,7 +265,7 @@ describe("erros inesperados, campos de senha com outros nomes e ambiente real", 
     state.userId = ids.admin;
     state.failWith = `banco caiu com ${PASSWORD}`;
     const results = [
-      await revealSecretAction(a.id),
+      await revealSecretAction(a.id, LOGIN_PASSWORD),
       await copySecretAction(a.id),
       await setSecretAction(null, form({ id: String(a.id), secret: PASSWORD })),
     ];
@@ -300,7 +313,7 @@ describe("erros inesperados, campos de senha com outros nomes e ambiente real", 
     expect((await copySecretAction(hidden.id)).ok).toBe(false);
     state.userId = ids.requester;
     const attempts = [
-      await revealSecretAction(a.id),
+      await revealSecretAction(a.id, LOGIN_PASSWORD),
       await copySecretAction(a.id),
       await setSecretAction(null, form({ id: String(a.id), secret: OTHER })),
       await clearSecretAction(null, form({ id: String(a.id) })),
@@ -327,7 +340,7 @@ describe("sem usuário escolhido e usuário inativo: todas as ações negam", ()
     const id = String(a.id);
     const expectedUpdatedAt = a.updatedAt.toISOString();
     const attempts = [
-      await revealSecretAction(a.id),
+      await revealSecretAction(a.id, LOGIN_PASSWORD),
       await copySecretAction(a.id),
       await saveAccessAction(null, form({ name: "Novo", categoryId: String(ids.category) })),
       await saveAccessAction(null, form({ id, name: "Mudado", categoryId: String(ids.category), expectedUpdatedAt })),

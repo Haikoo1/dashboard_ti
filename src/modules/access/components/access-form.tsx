@@ -7,7 +7,6 @@ import { useActionState } from "react";
 import { Field, inputClass, keepFieldsOnError } from "@/components/ui/form-dialog";
 import { saveAccessAction } from "../actions";
 import { SecretInput } from "./secret-input";
-import { ACCESS_VISIBILITIES, VISIBILITY_LABEL } from "../domain/rules";
 
 export type AccessFormValues = {
   id?: string;
@@ -54,15 +53,6 @@ export function AccessForm({ initial, categories, askSecret, cancelHref }: Props
               <option key={c.id} value={c.id}>
                 {c.name}
                 {c.active ? "" : " (inativa)"}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Quem pode ler *" invalid={invalid("visibility")} hint="Técnicos só veem os acessos da equipe de TI.">
-          <select name="visibility" defaultValue={v("visibility") || "EQUIPE_TI"} className={inputClass}>
-            {ACCESS_VISIBILITIES.map((o) => (
-              <option key={o} value={o}>
-                {VISIBILITY_LABEL[o]}
               </option>
             ))}
           </select>

@@ -14,12 +14,12 @@ import type { MovementRow } from "../queries/movements";
 
 export function MovementTable({ items, canUndo, showSupply = true }: { items: MovementRow[]; canUndo: boolean; showSupply?: boolean }) {
   const [notice, setNotice] = useState<string | null>(null);
-  const head = ["Data", ...(showSupply ? ["Suprimento"] : []), "Movimentação", "Quantidade", "Saldo", "Responsável", "Detalhes"];
+  const head = ["Data", ...(showSupply ? ["Suprimento"] : []), "Movimentação", "Quantidade", "Saldo", "Detalhes"];
   return (
     <>
       {notice && <Notice message={notice} onClose={() => setNotice(null)} />}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[820px] text-left text-xs">
+        <table className="w-full min-w-[720px] text-left text-xs">
           <thead className="text-faint">
             <tr className="border-b border-border">
               {head.map((h) => (
@@ -61,7 +61,6 @@ export function MovementTable({ items, canUndo, showSupply = true }: { items: Mo
                   <td className="px-3 py-2.5 whitespace-nowrap text-muted">
                     {m.balanceBefore} → <span className="text-text">{m.balanceAfter}</span>
                   </td>
-                  <td className="px-3 py-2.5 text-muted">{m.actor.name}</td>
                   <td className="max-w-64 px-3 py-2.5 break-words whitespace-pre-line text-muted">
                     {m.discardReason && <p>Motivo: {DISCARD_REASON_LABEL[m.discardReason]}</p>}
                     {m.destination && <p>Destino: {m.destination}</p>}

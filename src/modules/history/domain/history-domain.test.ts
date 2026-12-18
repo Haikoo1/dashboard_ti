@@ -25,8 +25,6 @@ describe("filtros do histórico", () => {
       campo: "titulo",
       status: "encerrados",
       reabertos: "1",
-      transferidos: "1",
-      responsavel: "3",
       encerrado_de: "2026-01-01",
       ordem: "resolucao",
     });
@@ -36,8 +34,6 @@ describe("filtros do histórico", () => {
       field: "titulo",
       status: "encerrados",
       reopened: true,
-      multipleAssignees: true,
-      assigneeId: 3,
       closedFrom: "2026-01-01",
       sort: "resolucao",
       direction: "desc",
@@ -62,9 +58,9 @@ describe("filtros do histórico", () => {
   });
 
   it("filtros rápidos", () => {
-    const { filters } = parseHistoryFilters({ status: "encerrados", transferidos: "1" });
+    const { filters } = parseHistoryFilters({ status: "encerrados", reabertos: "1" });
     const active = QUICK_FILTERS.filter((q) => isQuickFilterActive(filters, q.apply)).map((q) => q.key);
-    expect(active).toEqual(["encerrados", "transferidos"]);
+    expect(active).toEqual(["encerrados", "reabertos"]);
   });
 });
 

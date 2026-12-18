@@ -5,7 +5,6 @@ import { MOVEMENT_PAGE_SIZE, type MovementFilters } from "../domain/movement-fil
 
 const include = {
   supply: { select: { id: true, name: true, code: true, manufacturer: { select: { name: true } } } },
-  actor: { select: { name: true } },
   printer: { select: { id: true, name: true } },
   sector: { select: { name: true } },
   ticket: { select: { number: true } },
@@ -27,7 +26,6 @@ function movementWhere(f: MovementFilters): Prisma.StockMovementWhereInput {
   return {
     ...(f.supplyId && { supplyId: f.supplyId }),
     ...(f.type && { type: f.type }),
-    ...(f.actorId && { actorId: f.actorId }),
     ...(f.printerId && { printerId: f.printerId }),
     ...(f.sectorId && { sectorId: f.sectorId }),
     ...(f.ticket && { ticket: { number: f.ticket } }),
@@ -51,13 +49,12 @@ export async function listMovements(db: PrismaClient, filters: MovementFilters, 
 export async function getMovementFilterChoices(db: PrismaClient) {
   const used = { stockMovements: { some: {} } };
   const byName = { orderBy: { name: "asc" as const }, select: { id: true, name: true } };
-  const [supplies, actors, printers, sectors] = await Promise.all([
+  const [supplies, printers, sectors] = await Promise.all([
     db.tonerModel.findMany({ where: { movements: { some: {} } }, ...byName }),
-    db.user.findMany({ where: used, ...byName }),
     db.printer.findMany({ where: used, ...byName }),
     db.sector.findMany({ where: used, ...byName }),
   ]);
-  return { supplies, actors, printers, sectors };
+  return { supplies, printers, sectors };
 }
 export type MovementFilterChoices = Awaited<ReturnType<typeof getMovementFilterChoices>>;
 

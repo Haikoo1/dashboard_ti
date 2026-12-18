@@ -54,7 +54,6 @@ export async function ArticleFormView({ slug, saved, fromPr }: { slug?: string; 
         keywords: article.keywords ?? "",
         typeId: String(article.typeId),
         categoryId: String(article.categoryId),
-        visibility: article.visibility,
         featured: article.featured ? "on" : "",
         printers: linked!.printers.join(","),
         printerModels: linked!.printerModels.join(","),
@@ -64,7 +63,7 @@ export async function ArticleFormView({ slug, saved, fromPr }: { slug?: string; 
         tags: article.tags.map((t) => t.tag.displayName).sort((a, b) => a.localeCompare(b, "pt-BR")).join(", "),
         expectedUpdatedAt: article.updatedAt.toISOString(),
       }
-    : { visibility: "EQUIPE_TI", ...(draft ? draftValues(draft, choices) : {}) };
+    : (draft ? draftValues(draft, choices) : {});
   const options = article ? STATUSES.filter((to) => canChangeStatus(viewer, article, to)) : [];
 
   return (

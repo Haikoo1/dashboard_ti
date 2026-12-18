@@ -1,8 +1,7 @@
 // Consulta histórica de PRs (somente leitura).
 //
 // Feita em SQL (com parâmetros, nunca texto concatenado) porque precisa de
-// informações que vêm do histórico, por PR: o último responsável registrado,
-// se o PR foi reaberto e quantas atribuições teve. A paginação e a ordenação
+// informações que vêm do histórico, por PR: se o PR foi reaberto. A paginação e a ordenação
 // também acontecem no banco.
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import type { TicketStatus } from "@/generated/prisma/enums";
@@ -22,16 +21,12 @@ export type HistoryListItem = {
   sectorName: string;
   categoryName: string;
   priority: { name: string; color: string; level: number };
-  /** Responsável atual; se não houver, o último registrado no histórico ("current" = false). */
-  assignee: { name: string; current: boolean } | null;
   openedAt: Date;
   /** Data do encerramento (conclusão ou cancelamento). */
   closedAt: Date | null;
   /** Da abertura até a conclusão (a última, se o PR foi reaberto). Só para concluídos. */
   resolutionMinutes: number | null;
   reopened: boolean;
-  /** Quantas vezes um responsável foi atribuído (inclui trocas). */
-  assignments: number;
 };
 
 export type HistorySummary = {
@@ -54,25 +49,15 @@ export type HistoryListResult = {
 /** Tabelas e colunas calculadas comuns à listagem e ao resumo. */
 const FROM = sql`
   FROM prs p
-  JOIN usuarios s ON s.id = p.solicitante_id
   JOIN setores st ON st.id = p.setor_id
   JOIN categorias c ON c.id = p.categoria_id
   JOIN prioridades pr ON pr.id = p.prioridade_id
   LEFT JOIN LATERAL (
-    SELECT e.responsavel_novo_id AS id
-    FROM pr_eventos e
-    WHERE e.pr_id = p.id AND e.tipo = 'ATRIBUIDO' AND e.responsavel_novo_id IS NOT NULL
-    ORDER BY e.criado_em DESC, e.id DESC
-    LIMIT 1
-  ) ult ON true
-  LEFT JOIN LATERAL (
     SELECT
-      COUNT(*) FILTER (WHERE e.tipo = 'ATRIBUIDO' AND e.responsavel_novo_id IS NOT NULL)::int AS atribuicoes,
       BOOL_OR(e.tipo = 'STATUS_ALTERADO' AND e.status_anterior = 'CONCLUIDO') AS reaberto
     FROM pr_eventos e
     WHERE e.pr_id = p.id
-  ) hist ON true
-  LEFT JOIN usuarios r ON r.id = COALESCE(p.responsavel_id, ult.id)`;
+  ) hist ON true`;
 
 /** Minutos da abertura à conclusão, só para PRs concluídos. */
 const RESOLUTION = sql`CASE WHEN p.status = 'CONCLUIDO' THEN EXTRACT(EPOCH FROM (p.encerrado_em - p.aberto_em)) / 60 END`;
@@ -109,23 +94,19 @@ export async function listHistory(db: Db, filters: HistoryFilters, opts: { pageS
       priority: string;
       color: string;
       level: number;
-      assignee: string | null;
-      assigneeCurrent: boolean;
       openedAt: Date;
       closedAt: Date | null;
       resolution: number | null;
       reopened: boolean | null;
-      assignments: number | null;
     }[]
   >(sql`
     SELECT
       p.id, p.numero AS number, p.titulo AS title, p.status,
-      s.nome AS requester, st.nome AS sector, c.nome AS category,
+      COALESCE(p.solicitante_nome, 'Não informado') AS requester, st.nome AS sector, c.nome AS category,
       pr.nome AS priority, pr.cor AS color, pr.nivel AS level,
-      r.nome AS assignee, (p.responsavel_id IS NOT NULL) AS "assigneeCurrent",
       p.aberto_em AS "openedAt", p.encerrado_em AS "closedAt",
       (${RESOLUTION})::float8 AS resolution,
-      hist.reaberto AS reopened, hist.atribuicoes AS assignments
+      hist.reaberto AS reopened
     ${FROM}
     ${where}
     ${orderBy(filters)}
@@ -141,12 +122,10 @@ export async function listHistory(db: Db, filters: HistoryFilters, opts: { pageS
       sectorName: r.sector,
       categoryName: r.category,
       priority: { name: r.priority, color: r.color, level: r.level },
-      assignee: r.assignee === null ? null : { name: r.assignee, current: r.assigneeCurrent },
       openedAt: r.openedAt,
       closedAt: r.closedAt,
       resolutionMinutes: r.resolution === null ? null : Math.round(r.resolution),
       reopened: r.reopened === true,
-      assignments: r.assignments ?? 0,
     })),
     summary: {
       total,
@@ -175,7 +154,7 @@ function buildWhere(f: HistoryFilters): Prisma.Sql {
       const like = `%${escapeLike(term)}%`;
       const number = sql`lower(p.numero) LIKE ${like}`;
       const title = sql`${normalized(sql`p.titulo`)} LIKE ${like}`;
-      const requester = sql`${normalized(sql`s.nome`)} LIKE ${like}`;
+      const requester = sql`${normalized(sql`p.solicitante_nome`)} LIKE ${like}`;
       const options = { numero: [number], titulo: [title], solicitante: [requester], tudo: [number, title, requester] }[f.field];
       and.push(sql`(${Prisma.join(options, " OR ")})`);
     }
@@ -186,9 +165,7 @@ function buildWhere(f: HistoryFilters): Prisma.Sql {
   if (f.priorityId) and.push(sql`p.prioridade_id = ${f.priorityId}`);
   if (f.categoryId) and.push(sql`p.categoria_id = ${f.categoryId}`);
   if (f.sectorId) and.push(sql`p.setor_id = ${f.sectorId}`);
-  if (f.assigneeId) and.push(sql`COALESCE(p.responsavel_id, ult.id) = ${f.assigneeId}`);
   if (f.reopened) and.push(sql`hist.reaberto`);
-  if (f.multipleAssignees) and.push(sql`hist.atribuicoes > 1`);
 
   const opened = dayRange(f.openedFrom, f.openedTo);
   if (opened.from) and.push(sql`p.aberto_em >= ${opened.from}::timestamptz`);

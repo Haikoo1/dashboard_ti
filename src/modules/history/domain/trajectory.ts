@@ -1,5 +1,5 @@
 // Trajetória de um PR, derivada SOMENTE dos eventos registrados (pr_eventos):
-// responsáveis, prioridades e prazos, pendências e resultado do atendimento.
+// prioridades e prazos, pendências e resultado do atendimento.
 // Nada é suposto a partir do estado atual; prazos são os valores gravados nos
 // eventos (nunca recalculados). Funções puras: a consulta resolve os nomes antes.
 import type { TicketEventType, TicketStatus } from "@/generated/prisma/enums";
@@ -11,8 +11,6 @@ export type TrajectoryEvent = {
   actorName: string;
   fromStatus: TicketStatus | null;
   toStatus: TicketStatus | null;
-  fromAssignee: { id: number; name: string } | null;
-  toAssignee: { id: number; name: string } | null;
   fromPriority: { name: string; level: number; color: string } | null;
   toPriority: { name: string; level: number; color: string } | null;
   fromDueAt: Date | null;
@@ -25,78 +23,6 @@ export type TrajectoryEvent = {
 
 const MINUTE = 60_000;
 const minutesBetween = (a: Date, b: Date) => Math.max(0, Math.round((b.getTime() - a.getTime()) / MINUTE));
-
-// ---------------------------------------------------------------------------
-// Responsáveis
-// ---------------------------------------------------------------------------
-
-export type AssignmentKind = "inicial" | "transferencia" | "remocao" | "atribuicao";
-
-export const ASSIGNMENT_KIND_LABEL: Record<AssignmentKind, string> = {
-  inicial: "Atribuição inicial",
-  transferencia: "Transferência",
-  remocao: "Responsável removido",
-  atribuicao: "Nova atribuição",
-};
-
-export type AssignmentEntry = {
-  id: number;
-  at: Date;
-  kind: AssignmentKind;
-  actorName: string;
-  from: string | null;
-  to: string | null;
-  reason: string | null;
-};
-
-/** Período em que alguém foi o responsável: da atribuição até a troca (ou o encerramento/agora). */
-export type AssignmentStint = { name: string; from: Date; to: Date; minutes: number; ongoing: boolean };
-
-export type AssignmentHistory = {
-  entries: AssignmentEntry[];
-  stints: AssignmentStint[];
-  initial: string | null;
-  /** Responsável atual; se removido, o último registrado. */
-  last: string | null;
-  /** Trocas de um responsável por outro. */
-  transfers: number;
-};
-
-/**
- * @param end fim do último período: o encerramento do PR ou, se ainda em
- *   atendimento, o momento da consulta.
- */
-export function buildAssignmentHistory(events: TrajectoryEvent[], end: Date, closed: boolean): AssignmentHistory {
-  const assignments = events.filter((e) => e.type === "ATRIBUIDO");
-  let seenAny = false;
-  const entries: AssignmentEntry[] = assignments.map((e) => {
-    const from = e.fromAssignee?.name ?? null;
-    const to = e.toAssignee?.name ?? null;
-    let kind: AssignmentKind;
-    if (to === null) kind = "remocao";
-    else if (from !== null) kind = "transferencia";
-    else kind = seenAny ? "atribuicao" : "inicial";
-    if (to !== null) seenAny = true;
-    return { id: e.id, at: e.createdAt, kind, actorName: e.actorName, from, to, reason: e.detail };
-  });
-
-  const stints: AssignmentStint[] = [];
-  assignments.forEach((e, i) => {
-    if (!e.toAssignee) return;
-    const next = assignments[i + 1];
-    const to = next ? next.createdAt : end;
-    stints.push({ name: e.toAssignee.name, from: e.createdAt, to, minutes: minutesBetween(e.createdAt, to), ongoing: !next && !closed });
-  });
-
-  const named = entries.filter((x) => x.to !== null);
-  return {
-    entries,
-    stints,
-    initial: named[0]?.to ?? null,
-    last: named.at(-1)?.to ?? null,
-    transfers: entries.filter((x) => x.kind === "transferencia").length,
-  };
-}
 
 // ---------------------------------------------------------------------------
 // Prioridades e prazos (SLA)

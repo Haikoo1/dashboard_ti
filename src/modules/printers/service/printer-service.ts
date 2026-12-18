@@ -25,7 +25,6 @@ export async function createPrinter(
       const actor = await loadRegistrar(tx, actorId);
       await loadModel(tx, data.modelId, true);
       await loadSector(tx, data.sectorId, true);
-      if (data.responsibleId !== null) await loadResponsible(tx, data.responsibleId, true);
       await assertUnique(tx, data);
       const printer = await tx.printer.create({ data: { ...data, status, createdAt: now } });
       await tx.printerEvent.create({ data: { printerId: printer.id, actorId: actor.id, type: "CADASTRO", toStatus: status, createdAt: now } });
@@ -112,13 +111,12 @@ export async function applyStatus(
 
 /** Valores com os nomes das referências, para o histórico. `current` = versão gravada. */
 async function snapshot(tx: Tx, values: Printer | (Printer & PrinterData), current?: Printer): Promise<PrinterSnapshot> {
-  const isNew = <K extends "modelId" | "sectorId" | "responsibleId">(key: K) => current !== undefined && values[key] !== current[key];
-  const [model, sector, responsible] = [
+  const isNew = <K extends "modelId" | "sectorId">(key: K) => current !== undefined && values[key] !== current[key];
+  const [model, sector] = [
     await loadModel(tx, values.modelId, isNew("modelId")),
     await loadSector(tx, values.sectorId, isNew("sectorId")),
-    values.responsibleId === null ? null : await loadResponsible(tx, values.responsibleId, isNew("responsibleId")),
   ];
-  return { ...values, model, sector, responsible };
+  return { ...values, model, sector };
 }
 
 async function loadModel(tx: Tx, id: number, mustBeActive: boolean): Promise<Ref> {
@@ -133,12 +131,6 @@ async function loadSector(tx: Tx, id: number, mustBeActive: boolean): Promise<Re
   const sector = await tx.sector.findUnique({ where: { id } });
   if (!sector || (mustBeActive && !sector.active)) throw new PrinterError("DADOS_INVALIDOS", "Setor inválido ou inativo.", "sectorId");
   return { id, nome: sector.name };
-}
-
-async function loadResponsible(tx: Tx, id: number, mustBeActive: boolean): Promise<Ref> {
-  const user = await tx.user.findUnique({ where: { id } });
-  if (!user || (mustBeActive && !user.active)) throw new PrinterError("DADOS_INVALIDOS", "Responsável inválido ou inativo.", "responsibleId");
-  return { id, nome: user.name };
 }
 
 async function assertUnique(tx: Tx, data: PrinterData, exceptId?: number) {

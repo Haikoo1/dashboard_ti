@@ -51,13 +51,13 @@ export async function getPerformance(db: Db, range: DashboardRange, calc: Durati
   };
 }
 
-/** Tempos de resolução por categoria e por responsável (2.5). */
+/** Tempos de resolução por categoria (2.5). */
 export async function getResolutionTimes(db: Db, range: DashboardRange, calc: DurationCalculator) {
   const rows = await getConclusionRows(db, range.current);
   return summarizeResolution(rows, calc);
 }
 
-/** PRs concluídos na janela, com o responsável no momento da conclusão. */
+/** PRs concluídos na janela, da janela. */
 export async function getConclusionRows(db: Db, w: TimeWindow): Promise<ConclusionRow[]> {
   return db.$queryRaw<ConclusionRow[]>(Prisma.sql`
     WITH ${conclusionsCte(w.start, w.end)}
@@ -68,18 +68,10 @@ export async function getConclusionRows(db: Db, w: TimeWindow): Promise<Conclusi
       c.concluido_em          AS "concludedAt",
       p.prazo_em              AS "dueAt",
       cat.id                  AS "categoryId",
-      cat.nome                AS "categoryName",
-      r.id                    AS "assigneeId",
-      r.nome                  AS "assigneeName"
+      cat.nome                AS "categoryName"
     FROM conclusoes c
     JOIN prs p ON p.id = c.pr_id
     JOIN categorias cat ON cat.id = p.categoria_id
-    LEFT JOIN LATERAL (
-      SELECT e.responsavel_novo_id FROM pr_eventos e
-      WHERE e.pr_id = p.id AND e.tipo = 'ATRIBUIDO' AND e.criado_em <= c.concluido_em
-      ORDER BY e.criado_em DESC, e.id DESC LIMIT 1
-    ) a ON TRUE
-    LEFT JOIN usuarios r ON r.id = a.responsavel_novo_id
     ORDER BY c.concluido_em`);
 }
 

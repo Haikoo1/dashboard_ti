@@ -65,6 +65,7 @@ export async function createTicket(db: PrismaClient, spec: TicketSpec) {
       priorityId,
       categoryId: spec.categoryId,
       requesterId: spec.requesterId,
+      requesterName: (await db.user.findUniqueOrThrow({ where: { id: spec.requesterId } })).name,
       assigneeId,
       sectorId: spec.sectorId,
       openedAt: spec.openedAt,

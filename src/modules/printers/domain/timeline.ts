@@ -64,7 +64,7 @@ const FIELD_LABEL: Record<string, string> = {
   porta: "Protocolo ou porta",
   tipo: "Tipo",
   situacao: "Situação",
-  tecnico: "Técnico",
+  tecnico: "Técnico", // eventos antigos: "responsavel" e "tecnico" continuam exibidos
   problema: "Problema",
   diagnostico: "Diagnóstico",
   solucao: "Solução",

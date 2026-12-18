@@ -1,7 +1,8 @@
 // Revelar a senha e registrar a cópia. ÚNICO lugar que lê a senha cifrada e decifra.
 //
 // - Só com a trava de identidade aberta (assertVaultAllowed, com o cliente da própria transação):
-//   o banco REAL não revela senha até a Etapa 12.
+//   o banco REAL só revela com sessão de login válida.
+// - A action exige, antes, a senha do login digitada de novo (modules/auth/reauth.ts).
 // - A senha em texto puro sai somente no retorno de revealSecret, DEPOIS de o evento SENHA_REVELADA
 //   ter sido gravado e a transação confirmada. Se a auditoria falha, nada é entregue.
 // - Cada pessoa tem limite de revelações e de cópias por minuto (freia a raspagem em massa).

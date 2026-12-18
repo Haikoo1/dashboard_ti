@@ -1,6 +1,7 @@
 // Página de detalhes de um PR: informações, atendimento, prazos, comentários
 // e linha do tempo completa. Somente leitura (as ações vêm na Entrega 6).
-import { AlarmClock, CircleCheck, CircleX, ClipboardList, Flame, History, Mail, MessageSquare, SearchX, Timer, UserRound, UserRoundSearch, UserRoundCog, type LucideIcon, Printer } from "lucide-react";
+import { NO_OWNER_MESSAGE } from "@/modules/people/owner";
+import { AlarmClock, CircleCheck, CircleX, ClipboardList, Flame, History, MessageSquare, SearchX, Timer, UserRound, UserRoundSearch, UserRoundCog, type LucideIcon, Printer } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { connection } from "next/server";
@@ -36,13 +37,12 @@ export async function TicketDetailView({ number: rawNumber, created }: { number:
   const ticket = number ? await getTicketDetail(db, number, now, viewer) : null;
   if (!ticket) return <TicketNotFound number={number ?? rawNumber} />;
 
-  const openedBy = ticket.timeline.find((e) => e.kind === "aberto")?.actorName;
   const actions = availableActions(
-    { status: ticket.status, closedAt: ticket.closedAt, assigneeId: ticket.assignee?.id ?? null, requesterId: ticket.requester.id },
+    { status: ticket.status, closedAt: ticket.closedAt, assigneeId: ticket.assignee?.id ?? null },
     viewer,
     now,
   );
-  const options = viewer && isStaff(viewer.role) ? await loadActionOptions(viewer.id, ticket.printer?.id) : null;
+  const options = viewer && isStaff(viewer.role) ? await loadActionOptions(ticket.printer?.id) : null;
 
   return (
     <div className="space-y-5">
@@ -70,8 +70,7 @@ export async function TicketDetailView({ number: rawNumber, created }: { number:
         )}
         <p className="text-xs text-muted">
           Aberto em {formatDateTime(ticket.openedAt)}
-          {openedBy && openedBy !== ticket.requester.name && <> por {openedBy}, em nome de {ticket.requester.name}</>}
-          {openedBy && openedBy === ticket.requester.name && <> por {openedBy}</>}
+          <> · pedido por {ticket.requester.name}</>
           <span className="text-faint"> · Última atualização {formatRelative(ticket.updatedAt, now)}</span>
         </p>
       </header>
@@ -236,17 +235,6 @@ export function Service({ ticket }: { ticket: TicketDetail }) {
   return (
     <Card icon={<UserRoundCog className="size-4" />} title="Atendimento">
       <dl className="space-y-3 text-xs">
-        <Info label="Responsável técnico">
-          {ticket.assignee ? (
-            <>
-              {ticket.assignee.name}
-              <EmailLink email={ticket.assignee.email} />
-            </>
-          ) : (
-            <span className="text-warning">Sem responsável</span>
-          )}
-        </Info>
-        {ticket.assignedAt && <Info label="Atribuído em">{formatDateTime(ticket.assignedAt)}</Info>}
         <Info label="Prioridade">
           <PriorityTag priority={ticket.priority} />
           <span className="block text-[11px] text-faint">
@@ -265,26 +253,10 @@ export function Requester({ ticket }: { ticket: TicketDetail }) {
       <dl className="space-y-3 text-xs">
         <Info label="Nome">
           {ticket.requester.name}
-          {!ticket.requester.active && <span className="ml-1.5 text-[11px] text-faint">(inativo)</span>}
         </Info>
         <Info label="Setor solicitante">{ticket.sector}</Info>
-        <Info label="E-mail">
-          <EmailLink email={ticket.requester.email} inline />
-        </Info>
       </dl>
     </Card>
-  );
-}
-
-function EmailLink({ email, inline = false }: { email: string; inline?: boolean }) {
-  return (
-    <a
-      href={`mailto:${email}`}
-      className={cn("items-center gap-1 break-all text-muted hover:text-gold", inline ? "inline-flex" : "flex text-[11px]")}
-    >
-      <Mail className="size-3 shrink-0" aria-hidden />
-      {email}
-    </a>
   );
 }
 
@@ -314,8 +286,8 @@ function Comments({ ticket, now, actions, hasViewer }: { ticket: TicketDetail; n
       ) : (
         <p className="mt-4 border-t border-border pt-4 text-xs text-faint">
           {hasViewer
-            ? "Somente o solicitante deste PR e a equipe de TI podem comentar."
-            : "Escolha o usuário atual (canto superior direito) para comentar."}
+            ? "Somente a equipe de TI pode comentar."
+            : NO_OWNER_MESSAGE}
         </p>
       )}
     </Card>
@@ -532,10 +504,9 @@ function LinkedPrinter({ printer, staff }: { printer: NonNullable<TicketDetail["
   );
 }
 
-/** Técnicos, categorias, prioridades e impressoras, para os diálogos de ação. */
-async function loadActionOptions(viewerId: number, printerId?: number): Promise<ActionOptions> {
-  const [technicians, categories, priorities, printers] = await Promise.all([
-    db.user.findMany({ where: { active: true, role: { in: ["TECNICO", "ADMIN"] } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+/** Categorias, prioridades e impressoras, para os diálogos de ação. */
+async function loadActionOptions(printerId?: number): Promise<ActionOptions> {
+  const [categories, priorities, printers] = await Promise.all([
     db.category.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.priority.findMany({
       where: { active: true },
@@ -544,7 +515,7 @@ async function loadActionOptions(viewerId: number, printerId?: number): Promise<
     }),
     getTicketPrinterOptions(db, printerId),
   ]);
-  return { viewerId, technicians, categories, priorities, printers };
+  return { categories, priorities, printers };
 }
 
 function ChooseUserHint() {
@@ -552,8 +523,8 @@ function ChooseUserHint() {
     <section className="flex gap-3 rounded-xl border border-warning/30 bg-warning/8 p-4 text-xs text-warning">
       <UserRoundSearch className="size-5 shrink-0" aria-hidden />
       <p>
-        <span className="block font-semibold">Nenhum usuário escolhido</span>
-        <span className="text-muted">Escolha o usuário atual no canto superior direito para atender, alterar ou comentar este PR.</span>
+        <span className="block font-semibold">Conta não encontrada</span>
+        <span className="text-muted">{NO_OWNER_MESSAGE}</span>
       </p>
     </section>
   );

@@ -1,10 +1,10 @@
 "use client";
 
 // Painel da senha na tela do acesso. A senha NÃO vem com a página: só é pedida ao servidor quando
-// a pessoa clica em "Mostrar" ou "Copiar", fica só na memória deste componente, some sozinha em 30
+// a pessoa clica em "Mostrar" ou "Copiar" E digita de novo a senha do login. Fica só na memória deste componente, some sozinha em 30
 // segundos, ao apertar Esc, ao trocar de aba e ao sair da página.
 import { Check, Copy, Eye, EyeOff, KeyRound } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { copyText, copyTextLater } from "@/lib/clipboard";
 import { copySecretAction, revealSecretAction } from "../actions";
@@ -32,6 +32,9 @@ const buttonClass =
 export function SecretPanel({ accessId, hasSecret, archived, vaultAllowed, updatedLabel, admin }: Props) {
   const [secret, setSecret] = useState<string | null>(null);
   const [busy, setBusy] = useState<"show" | "copy" | null>(null);
+  // Qual ação está esperando a senha do login (o campo só existe enquanto a pessoa digita).
+  const [asking, setAsking] = useState<"show" | "copy" | null>(null);
+  const [loginPassword, setLoginPassword] = useState("");
   const [note, setNote] = useState<Note | null>(null);
 
   // flushSync: ao sair da página ou trocar de aba, a senha precisa sair do DOM antes de o navegador
@@ -58,11 +61,11 @@ export function SecretPanel({ accessId, hasSecret, archived, vaultAllowed, updat
     };
   }, [secret, hide]);
 
-  async function show() {
+  async function show(password: string) {
     setBusy("show");
     setNote(null);
     try {
-      const result = await revealSecretAction(accessId);
+      const result = await revealSecretAction(accessId, password);
       if (result.ok) setSecret(result.secret);
       else setNote({ ok: false, text: result.message });
     } catch {
@@ -72,7 +75,7 @@ export function SecretPanel({ accessId, hasSecret, archived, vaultAllowed, updat
     }
   }
 
-  async function copy() {
+  async function copy(password: string) {
     setBusy("copy");
     setNote(null);
     try {
@@ -81,7 +84,7 @@ export function SecretPanel({ accessId, hasSecret, archived, vaultAllowed, updat
       const copied = secret !== null
         ? await copyText(secret)
         : await copyTextLater(
-            revealSecretAction(accessId).then((result) => {
+            revealSecretAction(accessId, password).then((result) => {
               if (!result.ok) {
                 failure = result.message;
                 throw new Error("sem senha");
@@ -109,6 +112,25 @@ export function SecretPanel({ accessId, hasSecret, archived, vaultAllowed, updat
     }
   }
 
+  function ask(action: "show" | "copy") {
+    // Com a senha já na tela, copiar não pede de novo.
+    if (action === "copy" && secret !== null) {
+      void copy("");
+      return;
+    }
+    setNote(null);
+    setLoginPassword("");
+    setAsking(action);
+  }
+  function submitPassword(e: FormEvent) {
+    e.preventDefault();
+    const password = loginPassword;
+    const action = asking;
+    setLoginPassword("");
+    setAsking(null);
+    if (action === "show") void show(password);
+    else if (action === "copy") void copy(password);
+  }
   const canReveal = hasSecret && vaultAllowed && !archived;
 
   return (
@@ -126,7 +148,7 @@ export function SecretPanel({ accessId, hasSecret, archived, vaultAllowed, updat
       ) : archived ? (
         <p className="text-xs text-faint">Acesso arquivado: reative para ver ou copiar a senha.</p>
       ) : !vaultAllowed ? (
-        <p className="text-xs text-faint">Senhas bloqueadas neste ambiente até o sistema ter login confiável.</p>
+        <p className="text-xs text-faint">Senhas bloqueadas: entre de novo no sistema para ver ou copiar.</p>
       ) : (
         <div className="space-y-3">
           <div className="flex min-h-10 items-center rounded-lg border border-border bg-surface-2 px-3 py-2">
@@ -142,7 +164,7 @@ export function SecretPanel({ accessId, hasSecret, archived, vaultAllowed, updat
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {secret === null ? (
-              <button type="button" onClick={show} disabled={busy !== null || !canReveal} className={buttonClass}>
+              <button type="button" onClick={() => ask("show")} disabled={busy !== null || !canReveal} className={buttonClass}>
                 <Eye className="size-4" aria-hidden />
                 {busy === "show" ? "Abrindo…" : "Mostrar"}
               </button>
@@ -152,11 +174,38 @@ export function SecretPanel({ accessId, hasSecret, archived, vaultAllowed, updat
                 Ocultar
               </button>
             )}
-            <button type="button" onClick={copy} disabled={busy !== null || !canReveal} className={buttonClass}>
+            <button type="button" onClick={() => ask("copy")} disabled={busy !== null || !canReveal} className={buttonClass}>
               {note?.ok ? <Check className="size-4 text-success" aria-hidden /> : <Copy className="size-4" aria-hidden />}
               {busy === "copy" ? "Copiando…" : "Copiar"}
             </button>
           </div>
+          {asking !== null && (
+            <form onSubmit={submitPassword} className="flex flex-wrap items-end gap-2">
+              <label className="text-xs text-muted">
+                Senha do login, para confirmar
+                <input
+                  type="password"
+                  name="confirmacao"
+                  autoComplete="off"
+                  autoFocus
+                  required
+                  maxLength={200}
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  className="mt-1 block w-64 max-w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-text"
+                />
+              </label>
+              <button type="submit" className={buttonClass}>
+                Confirmar
+              </button>
+              <button type="button" onClick={() => {
+                  setLoginPassword("");
+                  setAsking(null);
+                }} className={buttonClass}>
+                Cancelar
+              </button>
+            </form>
+          )}
           <p className="text-[11px] text-faint">
             Cada vez que a senha é mostrada ou copiada, o sistema registra quem foi e quando. Ela some da tela em 30 segundos.
           </p>

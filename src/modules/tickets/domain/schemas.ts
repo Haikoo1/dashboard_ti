@@ -18,7 +18,11 @@ function capitalize(s: string) {
 export const createTicketSchema = z.object({
   title: text("o título", LIMITS.titleMin, LIMITS.titleMax),
   description: text("a descrição", LIMITS.descriptionMin, LIMITS.descriptionMax),
-  requesterId: id,
+  requesterName: z
+    .string({ error: "Informe quem está pedindo." })
+    .transform((v) => v.trim().replace(/\s+/g, " "))
+    .pipe(z.string().min(2, "Informe quem está pedindo.").max(150, "O nome pode ter no máximo 150 caracteres.")),
+  sectorId: id,
   categoryId: id,
   priorityId: id,
   assigneeId: id.nullish(),

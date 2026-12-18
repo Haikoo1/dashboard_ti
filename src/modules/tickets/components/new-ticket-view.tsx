@@ -1,4 +1,5 @@
 // Página de abertura de PR: confere os pré-requisitos e monta o formulário.
+import { NO_OWNER_MESSAGE } from "@/modules/people/owner";
 import { ArrowLeft, Settings, UserRoundSearch } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -7,6 +8,7 @@ import { DatabaseOffline } from "@/modules/dashboard/components/database-offline
 import { isDatabaseReachable } from "@/modules/dashboard/queries/shared";
 import { getTicketPrinterOptions } from "@/modules/printers/queries/tickets";
 import { getCurrentUser } from "@/modules/people/current-user";
+import { listRequesters } from "../queries/list";
 import { NewTicketForm, type NewTicketOptions } from "./new-ticket-form";
 
 export async function NewTicketView({ printer }: { printer?: string | string[] }) {
@@ -17,63 +19,45 @@ export async function NewTicketView({ printer }: { printer?: string | string[] }
     return (
       <Prerequisite
         icon={<UserRoundSearch className="size-7" strokeWidth={1.6} />}
-        title="Escolha quem está usando o sistema"
-        text="Para abrir um PR, escolha o usuário atual no seletor do canto superior direito. Ele fica registrado como quem abriu o PR."
+        title="Conta não encontrada"
+        text={NO_OWNER_MESSAGE}
       />
     );
   }
 
-  const [requesters, categories, priorities, technicians, printers] = await Promise.all([
-    db.user.findMany({
-      where: { active: true, sectorId: { not: null } },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, sector: { select: { name: true } } },
-    }),
+  const [requesters, sectors, categories, priorities, printers] = await Promise.all([
+    listRequesters(db),
+    db.sector.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.category.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.priority.findMany({
       where: { active: true },
       orderBy: { level: "asc" },
       select: { id: true, name: true, color: true, level: true, responseSlaMinutes: true, resolutionSlaMinutes: true },
     }),
-    db.user.findMany({
-      where: { active: true, role: { in: ["TECNICO", "ADMIN"] } },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
     getTicketPrinterOptions(db),
   ]);
   const initialPrinterId = printers.find((p) => String(p.id) === printer)?.id;
 
-  if (actor.role === "SOLICITANTE" && actor.sectorId === null) {
-    return (
-      <Prerequisite
-        icon={<Settings className="size-7" strokeWidth={1.6} />}
-        title="Seu cadastro está sem setor"
-        text="O PR registra o setor de quem pede. Peça a um administrador para definir o seu setor em Configurações."
-      />
-    );
-  }
-  if (requesters.length === 0 || categories.length === 0 || priorities.length === 0) {
+  if (sectors.length === 0 || categories.length === 0 || priorities.length === 0) {
     return (
       <Prerequisite
         icon={<Settings className="size-7" strokeWidth={1.6} />}
         title="Faltam cadastros para abrir PRs"
         text={
-          requesters.length === 0
-            ? "Nenhum usuário ativo com setor foi encontrado para ser o solicitante. Cadastre setores e usuários em Configurações."
+          sectors.length === 0
+            ? "Cadastre ao menos um setor: todo PR registra o setor de quem pede."
             : "As categorias e prioridades não foram encontradas. Rode npm run db:seed para cadastrá-las."
         }
-        action={{ href: "/configuracoes/usuarios", label: "Ir para Configurações" }}
+        action={{ href: "/configuracoes/setores", label: "Ir para Configurações" }}
       />
     );
   }
 
   const options: NewTicketOptions = {
-    actor: { id: actor.id, name: actor.name, role: actor.role },
-    requesters: requesters.map((r) => ({ id: r.id, name: r.name, sectorName: r.sector!.name })),
+    requesters,
+    sectors,
     categories,
     priorities,
-    technicians,
     printers,
     initialPrinterId,
   };

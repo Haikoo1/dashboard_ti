@@ -73,7 +73,7 @@ export function ArticlesSearchBar({ filters, choices, staff }: { filters: Articl
             all="Publicados"
             value={filters.status}
             onChange={(v) => apply({ status: (v || undefined) as KbArticleStatus | undefined })}
-            options={STATUSES.filter((s) => s !== "PUBLICADO").map((s) => [s, STATUS_LABEL[s]])}
+            options={STATUSES.filter((s) => s !== "PUBLICADO" && s !== "EM_REVISAO").map((s) => [s, STATUS_LABEL[s]])}
           />
         )}
         <DateInput label="Atualizado de" value={filters.updatedFrom} onChange={(v) => apply({ updatedFrom: v || undefined })} />

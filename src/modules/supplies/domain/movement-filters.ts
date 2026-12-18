@@ -11,7 +11,6 @@ export type MovementFilters = {
   q: string;
   supplyId: number | null;
   type: StockMovementType | null;
-  actorId: number | null;
   printerId: number | null;
   sectorId: number | null;
   ticket: string | null;
@@ -29,7 +28,6 @@ export function parseMovementFilters(params: Record<string, string | string[] | 
     q: one("q").slice(0, 100),
     supplyId: id("suprimento"),
     type: MOVEMENT_TYPES.find((t) => t === one("tipo")) ?? null,
-    actorId: id("responsavel"),
     printerId: id("impressora"),
     sectorId: id("setor"),
     ticket: parseTicketNumber(one("pr")),
@@ -45,7 +43,6 @@ export function movementFiltersToQuery(f: MovementFilters): string {
     ["q", f.q],
     ["suprimento", f.supplyId],
     ["tipo", f.type],
-    ["responsavel", f.actorId],
     ["impressora", f.printerId],
     ["setor", f.sectorId],
     ["pr", f.ticket],

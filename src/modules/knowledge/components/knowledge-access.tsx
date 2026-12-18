@@ -1,5 +1,6 @@
 // Acesso à Base de Conhecimento: qualquer usuário ativo consulta; o que vê depende do papel.
-// Sem login, é controle de perfil e não proteção real (limitação documentada no README).
+// Quem protege o sistema é o login.
+import { NO_OWNER_MESSAGE } from "@/modules/people/owner";
 import type { User } from "@/generated/prisma/client";
 import { getCurrentUser } from "@/modules/people/current-user";
 import { PrintersNotice } from "@/modules/printers/components/printers-access";
@@ -19,8 +20,8 @@ export function KnowledgeAccessDenied({ viewer }: { viewer: User | null }) {
   ) : (
     <PrintersNotice
       restricted={false}
-      title="Escolha quem está usando o sistema"
-      message="A Base de Conhecimento mostra os artigos disponíveis para o seu perfil. Escolha o usuário atual no canto superior direito."
+      title="Conta não encontrada"
+      message={NO_OWNER_MESSAGE}
     />
   );
 }

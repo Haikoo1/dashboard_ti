@@ -42,19 +42,16 @@ export type HistoryStats = {
   onTimePercent: number | null;
   onTime: number;
   late: number;
-  /** Média de trocas/remoções de responsável por PR aberto no período. */
-  avgAssigneeChanges: number | null;
   byCategory: CategoryStats[];
   bySector: { name: string; registered: number }[];
   byPriority: { name: string; color: string; level: number; registered: number }[];
-  topTechnicians: { name: string; concluded: number; avgResolutionMinutes: number | null; onTimePercent: number | null }[];
   topRecurring: { label: string; count: number }[];
   monthly: MonthPoint[];
 };
 
 export async function getHistoryStats(db: Db, window: TimeWindow): Promise<HistoryStats> {
   const range = { gte: window.start, lt: window.end };
-  const [opened, conclusions, cancels, reopens, changes] = await Promise.all([
+  const [opened, conclusions, cancels, reopens] = await Promise.all([
     db.ticket.findMany({
       where: { openedAt: range },
       select: {
@@ -75,10 +72,6 @@ export async function getHistoryStats(db: Db, window: TimeWindow): Promise<Histo
     db.ticketEvent.findMany({
       where: { type: "STATUS_ALTERADO", fromStatus: "CONCLUIDO", createdAt: range },
       select: { ticketId: true, createdAt: true },
-    }),
-    // Trocas e remoções de responsável (havia um responsável antes) dos PRs abertos no período.
-    db.ticketEvent.count({
-      where: { type: "ATRIBUIDO", fromAssigneeId: { not: null }, ticket: { openedAt: range } },
     }),
   ]);
 
@@ -131,7 +124,6 @@ export async function getHistoryStats(db: Db, window: TimeWindow): Promise<Histo
     onTimePercent: summary.onTimePercent,
     onTime: summary.onTime,
     late: summary.late,
-    avgAssigneeChanges: opened.length === 0 ? null : changes / opened.length,
     byCategory: [...categoryNames]
       .map((name) => {
         const r = byCategoryResolution.get(name);
@@ -150,16 +142,6 @@ export async function getHistoryStats(db: Db, window: TimeWindow): Promise<Histo
     byPriority: [...count((t) => t.priority.name)]
       .map(([name, registered]) => ({ ...priorities.get(name)!, registered }))
       .sort((a, b) => a.level - b.level),
-    topTechnicians: summary.byAssignee
-      .filter((g) => g.id !== null)
-      .map((g) => ({
-        name: g.name,
-        concluded: g.count,
-        avgResolutionMinutes: round(g.avgMinutes),
-        onTimePercent: g.count > 0 ? (g.onTime / g.count) * 100 : null,
-      }))
-      .sort((a, b) => b.concluded - a.concluded || a.name.localeCompare(b.name))
-      .slice(0, 5),
     topRecurring: groupRecurring(tickets, 3)
       .slice(0, 5)
       .map((g) => ({ label: g.label, count: g.count })),

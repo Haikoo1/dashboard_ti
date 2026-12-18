@@ -83,7 +83,7 @@ export async function updateArticle(
       keywords: data.keywords,
       typeId: data.typeId,
       categoryId: data.categoryId,
-      visibility: data.visibility,
+      visibility: data.visibility ?? current.visibility,
       featured,
     };
 
@@ -142,8 +142,7 @@ export async function updateArticle(
 
 /**
  * Muda o status do artigo.
- * - Enviar para revisão: o autor (ou o administrador), a partir de rascunho.
- * - Devolver para rascunho (recusar revisão ou reabrir arquivado): administrador ou o autor, em revisão.
+ * - Devolver para rascunho (reabrir arquivado ou artigo antigo em revisão): administrador ou o autor, em revisão.
  * - Publicar e arquivar: administrador.
  */
 export async function changeArticleStatus(

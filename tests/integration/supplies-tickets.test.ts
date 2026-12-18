@@ -41,8 +41,8 @@ beforeEach(async () => {
   ids = { admin, tech, category, priority, a, b, supply: await toner("A1"), spare: await toner("A1X") };
 });
 
-const open = (printerId?: number) =>
-  createTicket(db, ids.tech, { title: "Toner acabou", description: "Impressora pede troca de toner.", requesterId: ids.tech, categoryId: ids.category, priorityId: ids.priority, printerId }, { now: T0 });
+const open = async (printerId?: number) =>
+  createTicket(db, ids.tech, { title: "Toner acabou", description: "Impressora pede troca de toner.", requesterName: "Tecnico", sectorId: (await db.sector.findFirstOrThrow()).id, categoryId: ids.category, priorityId: ids.priority, printerId }, { now: T0 });
 
 type Input = Parameters<typeof installSupply>[2];
 const install = (ticket: string | undefined, extra: Partial<Input> = {}) => installSupply(db, ids.tech, { printerId: ids.a, supplyId: ids.supply, quantity: 1, ticket, ...extra }, { now: NOW });

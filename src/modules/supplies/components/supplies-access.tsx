@@ -1,5 +1,6 @@
-// Acesso ao módulo: somente a equipe de TI. Sem login, não é proteção real
-// (limitação documentada no README).
+// Acesso ao módulo: somente a equipe de TI.
+// Quem protege o sistema é o login.
+import { NO_OWNER_MESSAGE } from "@/modules/people/owner";
 import type { User } from "@/generated/prisma/client";
 import { getCurrentUser } from "@/modules/people/current-user";
 import { PrintersNotice } from "@/modules/printers/components/printers-access";
@@ -18,8 +19,8 @@ export function SuppliesAccessDenied({ viewer }: { viewer: User | null }) {
   ) : (
     <PrintersNotice
       restricted={false}
-      title="Escolha quem está usando o sistema"
-      message="Suprimentos são gerenciados pela equipe de TI. Escolha o usuário atual no canto superior direito."
+      title="Conta não encontrada"
+      message={NO_OWNER_MESSAGE}
     />
   );
 }

@@ -4,7 +4,6 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createPrismaClient } from "@/lib/db";
 import { checkKnowledgeIntegrity } from "@/modules/knowledge/queries/integrity";
 import { changeArticleStatus, createArticle, updateArticle } from "@/modules/knowledge/service/article-service";
-import { rateArticle } from "@/modules/knowledge/service/rating-service";
 import { assertTestDatabaseUrl } from "../global-setup";
 import { createTestDb, resetDatabase } from "../helpers/scenario";
 
@@ -38,7 +37,8 @@ describe("integridade da Base", () => {
     expect(await checkKnowledgeIntegrity(db)).toMatchObject({ installed: true, articles: 0, problems: [] });
     const a = await published();
     await updateArticle(db, ids.admin, { ...base, typeId: ids.type, categoryId: ids.cat, id: a.id, title: "Artigo de teste", content: "texto novo" });
-    await rateArticle(db, ids.ana, { articleId: a.id, helpful: true });
+    // Avaliações antigas continuam no banco e na conferência (a tela de avaliar saiu).
+    await db.kbRating.create({ data: { articleId: a.id, userId: ids.ana, helpful: true } });
     await createArticle(db, ids.tech, { ...base, typeId: ids.type, categoryId: ids.cat, title: "Rascunho solto", content: "x" });
     const report = await checkKnowledgeIntegrity(db);
     expect(report).toMatchObject({ articles: 2, versions: 2, ratings: 1, suggestions: 0, problems: [] });
@@ -101,7 +101,7 @@ describe("isolamento dos bancos", () => {
     };
     const before = [await counts(process.env.DATABASE_URL), await counts(process.env.DEMO_DATABASE_URL)];
     const a = await published("Artigo isolamento");
-    await rateArticle(db, ids.ana, { articleId: a.id, helpful: false, reason: "teste" });
+    await db.kbRating.create({ data: { articleId: a.id, userId: ids.ana, helpful: false, reason: "teste" } });
     const after = [await counts(process.env.DATABASE_URL), await counts(process.env.DEMO_DATABASE_URL)];
     expect(after).toEqual(before);
   });

@@ -50,9 +50,11 @@ export function updateAccess(db: PrismaClient, actorId: number, input: AccessInp
   return guarded(db, { actorId, accessId: input?.id }, async () => {
     const id = parseId(input?.id);
     if (!(input.expectedUpdatedAt instanceof Date)) throw new AccessError("DADOS_INVALIDOS", "Atualize a página e tente de novo.");
-    const data = parse(accessSchema, input);
+    const parsed = parse(accessSchema, input);
     return db.$transaction(async (tx) => {
       const { actor, current } = await lockWritable(tx, actorId, id);
+      // O formulário não pergunta mais quem lê: na edição vale o que já está gravado.
+      const data = { ...parsed, visibility: parsed.visibility ?? current.visibility };
       if (!canWriteAccess(actor, data)) throw new AccessError("SEM_PERMISSAO", "Você não tem permissão para esta operação.");
       if (current.status !== "ATIVO") throw new AccessError("CONFLITO", "Este acesso está arquivado. Reative antes de editar.");
       assertFresh(current.updatedAt, input.expectedUpdatedAt);

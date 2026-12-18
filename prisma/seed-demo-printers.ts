@@ -33,7 +33,6 @@ export async function seedDemoPrinters(db: PrismaClient): Promise<number> {
   if ((await db.printer.count()) > 0) return 0;
   const admin = await db.user.findFirstOrThrow({ where: { role: "ADMIN", active: true }, orderBy: { id: "asc" } });
   const sectors = await db.sector.findMany({ where: { active: true }, orderBy: { id: "asc" } });
-  const technicians = await db.user.findMany({ where: { role: "TECNICO", active: true }, orderBy: { id: "asc" } });
 
   const manufacturers = new Map<string, number>();
   const modelIds: number[] = [];
@@ -60,7 +59,6 @@ export async function seedDemoPrinters(db: PrismaClient): Promise<number> {
         assetTag: i % 7 === 6 ? "" : `PAT-${5000 + i}`,
         location: `${1 + (i % 3)}º andar`,
         room: i % 2 === 0 ? `Sala ${101 + i}` : "",
-        responsibleId: i % 4 === 0 ? technicians[i % technicians.length].id : undefined,
         connection: usb ? "USB" : "REDE",
         ipAddress: usb ? "" : `10.20.${1 + (i % 3)}.${20 + i}`,
         hostname: usb ? "" : `imp-${code}.demo.local`,
@@ -92,18 +90,17 @@ const MAINTENANCE_CASES: MaintenanceCase[] = [
 /** Manutenções fictícias, pelos services; não muda o status das impressoras. */
 export async function seedDemoMaintenances(db: PrismaClient): Promise<number> {
   if ((await db.maintenance.count()) > 0) return 0;
-  const technicians = await db.user.findMany({ where: { role: "TECNICO", active: true }, orderBy: { id: "asc" } });
+  const { id: technicianId } = await db.user.findFirstOrThrow({ where: { role: "ADMIN", active: true }, orderBy: { id: "asc" } });
   let total = 0;
-  for (const [index, [name, type, problem, days, outcome, text]] of MAINTENANCE_CASES.entries()) {
+  for (const [name, type, problem, days, outcome, text] of MAINTENANCE_CASES) {
     const printer = await db.printer.findFirst({ where: { name } });
     if (!printer || printer.status === "INATIVA") continue;
-    const technicianId = technicians[index % technicians.length].id;
     const at = (hours: number) => ({ now: new Date(printer.createdAt.getTime() + (days * 24 + hours) * 3_600_000) });
-    const maintenance = await openMaintenance(db, technicianId, { printerId: printer.id, type, problem, technicianId }, at(1));
+    const maintenance = await openMaintenance(db, technicianId, { printerId: printer.id, type, problem }, at(1));
     if (outcome === "concluida") await concludeMaintenance(db, technicianId, { id: maintenance.id, solution: text }, at(30));
     if (outcome === "cancelada") await cancelMaintenance(db, technicianId, { id: maintenance.id, reason: text }, at(5));
     if (outcome === "andamento") {
-      await updateMaintenance(db, technicianId, { id: maintenance.id, type, problem, technicianId, status: "EM_ANDAMENTO", diagnosis: text }, at(8));
+      await updateMaintenance(db, technicianId, { id: maintenance.id, type, problem, status: "EM_ANDAMENTO", diagnosis: text }, at(8));
     }
     total++;
   }
@@ -116,7 +113,7 @@ export async function seedDemoMaintenances(db: PrismaClient): Promise<number> {
  */
 export async function seedDemoTicketPrinters(db: PrismaClient): Promise<number> {
   if ((await db.ticket.count({ where: { printerId: { not: null } } })) > 0) return 0;
-  const technician = await db.user.findFirstOrThrow({ where: { role: "TECNICO", active: true }, orderBy: { id: "asc" } });
+  const technician = await db.user.findFirstOrThrow({ where: { role: "ADMIN", active: true }, orderBy: { id: "asc" } });
   const printers = await db.printer.findMany({ where: { status: { not: "INATIVA" } }, orderBy: { id: "asc" } });
   const tickets = await db.ticket.findMany({
     where: { status: { in: ["ABERTO", "EM_ANDAMENTO", "PENDENTE"] }, category: { name: "Impressoras" } },

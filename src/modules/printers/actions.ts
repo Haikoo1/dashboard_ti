@@ -2,6 +2,7 @@
 
 // Server Actions das impressoras e do catálogo. O service confere permissão e
 // dados; aqui só se lê o formulário e se converte o erro em mensagem.
+import { NO_OWNER_MESSAGE } from "@/modules/people/owner";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/components/ui/form-dialog";
@@ -25,7 +26,6 @@ export async function savePrinterAction(_prev: ActionResult | null, form: FormDa
       assetTag: v.assetTag,
       location: v.location,
       room: v.room,
-      responsibleId: v.responsibleId,
       ipAddress: v.ipAddress,
       hostname: v.hostname,
       macAddress: v.macAddress,
@@ -90,7 +90,6 @@ export async function cancelMaintenanceAction(_prev: ActionResult | null, form: 
 const maintenanceFields = (v: Values) => ({
   type: v.type as never,
   problem: v.problem ?? "",
-  technicianId: v.technicianId as never,
   diagnosis: v.diagnosis,
   notes: v.notes,
 });
@@ -123,7 +122,7 @@ export async function savePrinterModelAction(_prev: ActionResult | null, form: F
 async function run(form: FormData, operation: (actorId: number, values: Values) => Promise<string>): Promise<ActionResult> {
   const values = Object.fromEntries([...form.entries()].filter(([k, v]) => !k.startsWith("$") && typeof v === "string")) as Values;
   const actor = await getCurrentUser();
-  if (!actor) return { ok: false, message: "Escolha quem está usando o sistema no canto superior direito.", values };
+  if (!actor) return { ok: false, message: NO_OWNER_MESSAGE, values };
   try {
     const message = await operation(actor.id, values);
     refresh();

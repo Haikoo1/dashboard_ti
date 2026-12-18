@@ -34,7 +34,8 @@ export const articleSchema = z.object({
   ),
   typeId: requiredId("Escolha o tipo de conteúdo."),
   categoryId: requiredId("Escolha a categoria."),
-  visibility: z.enum(VISIBILITIES, { error: "Escolha quem pode ler." }),
+  /** Opcional: o formulário não envia; vale o padrão do banco (ou o valor atual na edição). */
+  visibility: z.enum(VISIBILITIES).optional(),
   keywords: optionalText(300),
   tags: tagsField,
   /** Números de PR relacionados (PR-AAAA-NNNN), separados por vírgula ou espaço. */
@@ -55,7 +56,7 @@ export const articleSchema = z.object({
   /** Resumo da alteração, guardado na versão (só em artigo que já foi publicado). */
   changeNote: optionalText(300),
 });
-export type ArticleInput = FormInput<z.input<typeof articleSchema>, "title" | "summary" | "content" | "typeId" | "categoryId" | "visibility">;
+export type ArticleInput = FormInput<z.input<typeof articleSchema>, "title" | "summary" | "content" | "typeId" | "categoryId">;
 
 const name = (max: number) => z.string({ error: "Informe o nome." }).trim().min(2, "Informe o nome (ao menos 2 caracteres).").max(max, `Use no máximo ${max} caracteres.`);
 const sortOrder = z.preprocess((v) => (v === "" || v === undefined || v === null ? 0 : Number(v)), z.number({ error: "A ordem deve ser um número." }).int("A ordem deve ser um número inteiro.").min(0, "A ordem não pode ser negativa.").max(9999, "Ordem alta demais."));
@@ -71,21 +72,3 @@ export const tagSchema = z.object({ displayName: name(TAG_MAX_LENGTH), active })
 export type TagInput = FormInput<z.input<typeof tagSchema>, "displayName">;
 
 
-/** Sugestão de atualização: o texto completo proposto e o motivo (obrigatório para o revisor entender). */
-export const suggestionSchema = z.object({
-  title: articleSchema.shape.title,
-  summary: articleSchema.shape.summary,
-  content: articleSchema.shape.content,
-  reason: z.string({ error: "Explique o que mudou e por quê." }).trim().min(5, "Explique o que mudou e por quê (ao menos 5 caracteres).").max(300, "Use no máximo 300 caracteres."),
-});
-export type SuggestionInput = FormInput<z.input<typeof suggestionSchema>, "title" | "summary" | "content" | "reason">;
-
-/** Recusar exige o motivo; aplicar aceita uma observação. */
-export const decisionNoteSchema = z.string().trim().max(300, "Use no máximo 300 caracteres.").optional().transform((v) => (v ? v : null));
-
-/** "Foi útil?": o voto e, se quiser, um motivo curto. */
-export const ratingSchema = z.object({
-  helpful: z.boolean({ error: "Escolha Sim ou Não." }),
-  reason: z.string().trim().max(200, "Use no máximo 200 caracteres.").optional().transform((v) => (v ? v : null)),
-});
-export type RatingInput = { helpful: boolean; reason?: string | null };

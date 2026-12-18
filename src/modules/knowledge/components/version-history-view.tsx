@@ -9,7 +9,7 @@ import { isDatabaseReachable } from "@/modules/dashboard/queries/shared";
 import { PrintersNotice } from "@/modules/printers/components/printers-access";
 import { canRestoreVersion, canViewHistory } from "../domain/rules";
 import { getArticleBySlug } from "../queries/detail";
-import { getVersion, listVersions } from "../queries/review";
+import { getVersion, listVersions } from "../queries/versions";
 import { DiffView } from "./diff-view";
 import { KnowledgeAccessDenied, getKnowledgeAccess } from "./knowledge-access";
 import { RestoreButton } from "./restore-button";

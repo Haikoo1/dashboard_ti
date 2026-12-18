@@ -7,8 +7,11 @@ import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypt
 
 export const SESSION_COOKIE = "sessao";
 
-/** Validade da sessão, em segundos: sete dias. */
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
+/**
+ * Validade da sessão, em segundos: oito horas (um dia de trabalho). Curta de propósito: o cookie é
+ * assinado e não pode ser cancelado no servidor, então o prazo é o que limita um cookie roubado.
+ */
+export const SESSION_MAX_AGE = 60 * 60 * 8;
 
 const KEY_LENGTH = 32;
 const MIN_SECRET_LENGTH = 32;
@@ -63,16 +66,34 @@ function sign({ user, passwordHash, secret }: ActiveLogin, expires: string): str
 
 export type Gate = "allow" | "login" | "misconfigured";
 
-/**
- * Decide se um pedido entra. Sem login configurado, o sistema só fica aberto em desenvolvimento;
- * publicado (produção), ele fecha: esquecer as variáveis na hospedagem não pode expor os dados.
- */
-export function gate(config: LoginConfig, token: string | undefined, production: boolean): Gate {
-  if (config.state === "on") return isValidSessionToken(token, config) ? "allow" : "login";
-  if (config.state === "off" && !production) return "allow";
-  return "misconfigured";
+/** Decide se um pedido entra. Sem login configurado o sistema não abre, em nenhum ambiente. */
+export function gate(config: LoginConfig, token: string | undefined): Gate {
+  if (config.state !== "on") return "misconfigured";
+  return isValidSessionToken(token, config) ? "allow" : "login";
 }
 
+/** Tamanho máximo aceito para a senha digitada (evita gastar processamento com texto enorme). */
+export const MAX_PASSWORD_LENGTH = 200;
+export type Confirmation = "ok" | "wrong" | "blocked";
+/**
+ * Confere a senha do login de novo, para uma operação sensível (revelar uma senha do cofre). Quem chama
+ * passa o mesmo freio do login (auth/limiter.ts): depois de 5 erros seguidos o endereço fica bloqueado.
+ */
+export function confirmPassword(
+  config: ActiveLogin,
+  limiter: ReturnType<typeof attemptLimiter>,
+  address: string,
+  password: string,
+  now = Date.now(),
+): Confirmation {
+  if (limiter.blocked(address, now)) return "blocked";
+  if (password.length <= MAX_PASSWORD_LENGTH && verifyPassword(password, config.passwordHash)) {
+    limiter.reset(address);
+    return "ok";
+  }
+  limiter.fail(address, now);
+  return "wrong";
+}
 const MAX_FAILURES = 5;
 const FAILURE_WINDOW_MS = 15 * 60_000;
 const MAX_TRACKED = 1000;

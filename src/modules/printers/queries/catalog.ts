@@ -55,17 +55,16 @@ export async function getListOptions(db: PrismaClient) {
 export type ListOptions = Awaited<ReturnType<typeof getListOptions>>;
 
 /** Opções do formulário: só registros ativos, mais os que a impressora já usa. */
-export async function getFormOptions(db: PrismaClient, current?: { modelId: number; sectorId: number; responsibleId: number | null }) {
-  const [models, sectors, users] = await Promise.all([
+export async function getFormOptions(db: PrismaClient, current?: { modelId: number; sectorId: number }) {
+  const [models, sectors] = await Promise.all([
     db.printerModel.findMany({
       where: { OR: [{ active: true, manufacturer: { active: true } }, { id: current?.modelId ?? 0 }] },
       orderBy: [{ manufacturer: { name: "asc" } }, { name: "asc" }],
       select: { id: true, name: true, manufacturer: { select: { name: true } } },
     }),
     db.sector.findMany({ where: { OR: [{ active: true }, { id: current?.sectorId ?? 0 }] }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    db.user.findMany({ where: { OR: [{ active: true }, { id: current?.responsibleId ?? 0 }] }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
-  return { models: models.map((m) => ({ id: m.id, name: `${m.manufacturer.name} ${m.name}` })), sectors, users };
+  return { models: models.map((m) => ({ id: m.id, name: `${m.manufacturer.name} ${m.name}` })), sectors };
 }
 export type FormOptions = Awaited<ReturnType<typeof getFormOptions>>;
 

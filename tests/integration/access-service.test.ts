@@ -165,7 +165,7 @@ describe("trava de identidade e chave", () => {
     vi.stubEnv("VITEST", "");
     const e = await rejection(create({}, PASSWORD));
     expect(e.code).toBe("COFRE_FECHADO");
-    expect(e.message).toMatch(/Etapa 12/);
+    expect(e.message).toMatch(/entrar no sistema/);
     expect(await db.access.count()).toBe(0);
     expect(await db.accessSecret.count()).toBe(0);
     expect((await events()).map((x) => [x.type, x.reason, x.actorId])).toEqual([["ACESSO_NEGADO", "COFRE_FECHADO", ids.admin]]);
@@ -192,6 +192,14 @@ describe("trava de identidade e chave", () => {
 });
 
 describe("edição", () => {
+  it("editar sem informar a visibilidade mantém a gravada e não registra mudança dela", async () => {
+    const a = await create({ visibility: "SOMENTE_ADMIN" });
+    const updated = await updateAccess(db, ids.admin, { ...input({ name: "Só o nome" }), id: a.id, expectedUpdatedAt: a.updatedAt });
+    expect(updated.visibility).toBe("SOMENTE_ADMIN");
+    const e = (await events(a.id)).at(-1)!;
+    expect(JSON.stringify(e.changes)).not.toContain("visibilidade");
+  });
+
   it("grava os campos, o autor e audita só os NOMES dos campos alterados", async () => {
     const a = await create({ url: "https://antigo.local" });
     const updated = await updateAccess(db, ids.admin, { ...input({ name: "Roteador novo", url: "https://novo.local", description: "Descrição fictícia", visibility: "SOMENTE_ADMIN" }), id: a.id, expectedUpdatedAt: a.updatedAt });

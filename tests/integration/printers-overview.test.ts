@@ -33,7 +33,7 @@ describe("visão geral", () => {
     await createTicket(
       db,
       admin.id,
-      { title: "Impressora parada", description: "Não imprime desde cedo.", requesterId: admin.id, categoryId: category.id, priorityId: critical.id, printerId: a.id },
+      { title: "Impressora parada", description: "Não imprime desde cedo.", requesterName: "Admin", sectorId: ti.id, categoryId: category.id, priorityId: critical.id, printerId: a.id },
       { now: T0 },
     );
 

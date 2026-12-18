@@ -13,7 +13,6 @@ import { DEFAULT_PERIOD, resolveGranularity, resolvePeriodFromParams, type Dashb
 import { hasAnyTicket, isDatabaseReachable } from "../queries/shared";
 import { ActivitySection, ActivitySectionSkeleton } from "./activity-section";
 import { AlertsSection, AlertsSectionSkeleton } from "./alerts-section";
-import { AssigneesSection, AssigneesSectionSkeleton } from "./assignees-section";
 import { CategoriesSection, CategoriesSectionSkeleton } from "./categories-section";
 import { DashboardEmpty } from "./dashboard-empty";
 import { DatabaseOffline } from "./database-offline";
@@ -100,11 +99,6 @@ export async function DashboardView({ searchParams }: { searchParams: SearchPara
           </Suspense>
         </div>
 
-        <div className="md:col-span-2 xl:col-span-3">
-          <Suspense fallback={<AssigneesSectionSkeleton />}>
-            <AssigneesSection range={range} />
-          </Suspense>
-        </div>
 
         <Suspense fallback={<SectorsSectionSkeleton />}>
           <SectorsSection range={range} />

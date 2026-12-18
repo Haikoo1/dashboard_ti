@@ -1,5 +1,5 @@
 // Detalhe histórico de um PR, organizado em abas (?aba=...):
-// resumo, linha do tempo, responsáveis, prioridades e SLA, comentários e solução.
+// resumo, linha do tempo, prioridades e SLA, comentários e solução.
 // Somente leitura. Reaproveita as seções da página do PR.
 import {
   ArrowLeft,
@@ -21,7 +21,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
-import type { ReactNode } from "react";
 import { db } from "@/lib/db";
 import { cn } from "@/lib/cn";
 import { DatabaseOffline } from "@/modules/dashboard/components/database-offline";
@@ -40,7 +39,7 @@ import {
 } from "@/modules/tickets/components/ticket-detail-view";
 import { parseTicketNumber } from "@/modules/tickets/queries/detail";
 import type { HistoryTabKey } from "../domain/navigation";
-import { ASSIGNMENT_KIND_LABEL, type OutcomeEntry } from "../domain/trajectory";
+import type { OutcomeEntry } from "../domain/trajectory";
 import { getTicketHistory, type TicketHistory } from "../queries/detail";
 import { TicketSupplies } from "@/modules/supplies/components/ticket-supplies";
 import { ExportButtons } from "./export-buttons";
@@ -49,7 +48,6 @@ import { HistoryAccessDenied, getHistoryAccess } from "./history-access";
 const HISTORY_TABS: { key: HistoryTabKey; label: string; icon: LucideIcon }[] = [
   { key: "resumo", label: "Resumo", icon: ClipboardList },
   { key: "linha-do-tempo", label: "Linha do tempo", icon: History },
-  { key: "responsaveis", label: "Responsáveis", icon: UsersRound },
   { key: "prioridades", label: "Prioridades e SLA", icon: Flag },
   { key: "comentarios", label: "Comentários e solução", icon: MessageSquare },
 ];
@@ -144,7 +142,6 @@ export async function HistoryDetailView({ number: rawNumber, tab, origin }: Prop
         {tab === "linha-do-tempo" && (
           <Timeline entries={detail.timeline} now={now} showKind commentHref={(id) => `${tabHref("comentarios")}#comentario-${id}`} />
         )}
-        {tab === "responsaveis" && <AssigneesTab history={history} />}
         {tab === "prioridades" && <PrioritiesTab history={history} />}
         {tab === "comentarios" && <CommentsTab history={history} now={now} />}
       </div>
@@ -157,7 +154,7 @@ export async function HistoryDetailView({ number: rawNumber, tab, origin }: Prop
 // ---------------------------------------------------------------------------
 
 function SummaryTab({ history }: { history: TicketHistory }) {
-  const { detail, assignments, priorities, outcome } = history;
+  const { detail, priorities, outcome } = history;
   // Título e descrição originais: o "de" da primeira edição registrada (se houve).
   const edits = detail.timeline.filter((e) => e.kind === "editado").flatMap((e) => e.changes);
   const originalTitle = edits.find((c) => c.label === "Título")?.from ?? null;
@@ -170,7 +167,6 @@ function SummaryTab({ history }: { history: TicketHistory }) {
         <Metric icon={Timer} label={detail.closedAt ? "Atendimento total" : "Em aberto há"} value={formatDuration(detail.elapsedMinutes)} />
         <Metric icon={CircleCheck} label="Tempo de resolução" value={history.resolutionMinutes === null ? "—" : formatDuration(history.resolutionMinutes)} />
         <Metric icon={PauseCircle} label="Tempo pendente" value={outcome.pendingMinutes > 0 ? formatDuration(outcome.pendingMinutes) : "—"} />
-        <Metric icon={UsersRound} label="Transferências" value={String(assignments.transfers)} />
         <Metric icon={Flag} label="Mudanças de prioridade" value={String(priorities.changes.length)} />
         <Metric icon={RotateCcw} label="Reaberturas" value={String(reopenings)} />
       </section>
@@ -194,10 +190,6 @@ function SummaryTab({ history }: { history: TicketHistory }) {
           </Card>
           <Card icon={<UsersRound className="size-4" />} title="Atendimento">
             <dl className="grid gap-3 text-xs sm:grid-cols-2">
-              <Info label="Responsável inicial">{assignments.initial ?? <span className="text-faint">Nunca atribuído</span>}</Info>
-              <Info label={detail.assignee ? "Responsável atual" : "Último responsável"}>
-                {assignments.last ?? <span className="text-faint">—</span>}
-              </Info>
               <Info label="Prioridade original">
                 <PriorityTag priority={priorities.original} />
               </Info>
@@ -264,79 +256,6 @@ function ClosureCard({ entry }: { entry: OutcomeEntry }) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Responsáveis
-// ---------------------------------------------------------------------------
-
-function AssigneesTab({ history }: { history: TicketHistory }) {
-  const { assignments } = history;
-  if (assignments.entries.length === 0) {
-    return <EmptyTab icon={UsersRound} text="Nenhuma atribuição registrada: este PR nunca teve responsável." />;
-  }
-  const total = assignments.stints.reduce((s, x) => s + x.minutes, 0);
-  return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <Card
-        icon={<UsersRound className="size-4" />}
-        title="Atribuições e transferências"
-        action={
-          <span className="text-xs text-faint">
-            {assignments.transfers === 1 ? "1 transferência" : `${assignments.transfers} transferências`}
-          </span>
-        }
-      >
-        <ol className="space-y-3">
-          {assignments.entries.map((e) => (
-            <li key={e.id} className="rounded-lg border border-border bg-bg/40 px-3.5 py-2.5 text-xs">
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span
-                  className={cn(
-                    "rounded px-1.5 py-px text-[10px] font-medium",
-                    e.kind === "remocao" ? "bg-warning/12 text-warning" : e.kind === "transferencia" ? "bg-info/12 text-info" : "bg-gold-soft text-gold",
-                  )}
-                >
-                  {ASSIGNMENT_KIND_LABEL[e.kind]}
-                </span>
-                <span className="text-faint">{formatDateTime(e.at)}</span>
-              </p>
-              <p className="mt-1.5 text-sm">
-                {e.from && <span className="text-faint line-through decoration-faint/60">{e.from}</span>}
-                {e.from && e.to && <ArrowRight className="mx-1.5 inline size-3.5 text-faint" aria-hidden />}
-                {e.to ? <span className="font-medium text-text">{e.to}</span> : <span className="text-warning">sem responsável</span>}
-              </p>
-              <p className="mt-1 text-faint">Registrado por {e.actorName}</p>
-              <p className="mt-1 text-muted">
-                <span className="text-faint">Motivo: </span>
-                {e.reason ?? <span className="text-faint italic">não registrado</span>}
-              </p>
-            </li>
-          ))}
-        </ol>
-      </Card>
-      <Card icon={<Timer className="size-4" />} title="Tempo com cada responsável">
-        <ul className="space-y-2.5 text-xs">
-          {assignments.stints.map((s, i) => (
-            <li key={i}>
-              <p className="flex justify-between gap-2">
-                <span className="font-medium text-text">{s.name}</span>
-                <span className="text-muted">{formatDuration(s.minutes)}</span>
-              </p>
-              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-3">
-                <div className="h-full rounded-full bg-gold" style={{ width: `${total > 0 ? Math.max(2, (s.minutes / total) * 100) : 0}%` }} />
-              </div>
-              <p className="mt-1 text-[11px] text-faint">
-                {formatDateTime(s.from)} → {s.ongoing ? "agora" : formatDateTime(s.to)}
-              </p>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-3 border-t border-border pt-2 text-[11px] text-faint">
-          Do registro da atribuição até a troca seguinte ou o encerramento do PR.
-        </p>
-      </Card>
-    </div>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Prioridades e SLA
@@ -489,15 +408,6 @@ function CommentsTab({ history, now }: { history: TicketHistory; now: Date }) {
 // ---------------------------------------------------------------------------
 // Peças
 // ---------------------------------------------------------------------------
-
-function EmptyTab({ icon: Icon, text }: { icon: LucideIcon; text: ReactNode }) {
-  return (
-    <div className="rounded-xl border border-border bg-surface px-6 py-12 text-center">
-      <Icon className="mx-auto size-7 text-gold-dim" strokeWidth={1.6} aria-hidden />
-      <p className="mt-3 text-sm text-muted">{text}</p>
-    </div>
-  );
-}
 
 function NotFound({ number, back }: { number: string; back: string }) {
   return (

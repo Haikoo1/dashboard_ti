@@ -122,17 +122,19 @@ describe("ciclo de vida", () => {
 });
 
 describe("validação da abertura", () => {
-  const valid = { title: "Impressora sem tinta", description: "A impressora do 2º andar não imprime.", requesterId: 1, categoryId: 2, priorityId: 3 };
+  const valid = { title: "Impressora sem tinta", description: "A impressora do 2º andar não imprime.", requesterName: "  Maria  Silva ", sectorId: 4, categoryId: 2, priorityId: 3 };
 
   it("aceita dados válidos e remove espaços extras", () => {
     const r = createTicketSchema.safeParse({ ...valid, title: "  Impressora sem tinta  " });
     expect(r.success && r.data.title).toBe("Impressora sem tinta");
+    expect(r.success && r.data.requesterName).toBe("Maria Silva");
   });
 
   it("rejeita campos obrigatórios ausentes ou curtos", () => {
     expect(createTicketSchema.safeParse({ ...valid, title: "   " }).success).toBe(false);
     expect(createTicketSchema.safeParse({ ...valid, description: "curta" }).success).toBe(false);
-    expect(createTicketSchema.safeParse({ ...valid, requesterId: undefined }).success).toBe(false);
+    expect(createTicketSchema.safeParse({ ...valid, requesterName: undefined }).success).toBe(false);
+    expect(createTicketSchema.safeParse({ ...valid, sectorId: undefined }).success).toBe(false);
     expect(createTicketSchema.safeParse({ ...valid, priorityId: 0 }).success).toBe(false);
   });
 });

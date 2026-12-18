@@ -26,7 +26,7 @@ describe("ambiente do cofre no banco real de verdade", () => {
     const real = createPrismaClient(demoUrl);
     try {
       expect(await resolveVaultEnvironment(real)).toBe("real");
-      await expect(assertVaultAllowed(real, KEYS)).rejects.toThrow(/Etapa 12/);
+      await expect(assertVaultAllowed(real, KEYS)).rejects.toThrow(/entrar no sistema/);
     } finally {
       await real.$disconnect();
     }

@@ -20,7 +20,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
 import {
   elapsedTime,
-  getAssigneeReport,
   getIndicatorCards,
   getOverdueAlerts,
   getPerformance,
@@ -163,45 +162,15 @@ describe("desempenho", () => {
     expect(p.completion).toEqual({ concluded: 1, considered: 4, percent: 25 });
   });
 
-  it("tempo médio de resolução por categoria e por responsável", async () => {
+  it("tempo médio de resolução por categoria", async () => {
     const t = await getResolutionTimes(db, range7d, elapsedTime);
     expect(t.byCategory).toEqual([
       { id: expect.any(Number), name: "Hardware", count: 2, avgMinutes: 3120, onTime: 1, late: 1 },
       { id: expect.any(Number), name: "Rede", count: 1, avgMinutes: 5760, onTime: 0, late: 1 },
     ]);
-    expect(t.byAssignee.map((g) => [g.name, g.count, g.avgMinutes])).toEqual([
-      ["Ana", 2, 3120],
-      ["Bruno", 1, 5760],
-    ]);
   });
 });
 
-describe("chamados por responsável", () => {
-  it("carteira, atribuições, conclusões e técnicos sem PRs", async () => {
-    const r = await getAssigneeReport(db, range7d, elapsedTime);
-    const byName = Object.fromEntries(r.assignees.map((a) => [a.name, a]));
-    expect(byName.Ana).toMatchObject({
-      assigned: 4, // T8, T3, T6, T7 (atribuições dentro do período)
-      open: 0,
-      inProgress: 1, // T7
-      pending: 0,
-      overdue: 0,
-      concluded: 2, // T3, T8
-      avgResolutionMinutes: 3120,
-      onTimePercent: 50,
-    });
-    expect(byName.Bruno).toMatchObject({
-      assigned: 1, // T4 (T2 foi atribuído no período anterior)
-      pending: 1,
-      overdue: 1,
-      concluded: 1, // T2
-      avgResolutionMinutes: 5760,
-      onTimePercent: 0,
-    });
-    expect(byName.Carla).toMatchObject({ assigned: 0, concluded: 0, avgResolutionMinutes: null, onTimePercent: null });
-    expect(r.unassigned).toEqual({ open: 1, overdue: 1 }); // T5
-  });
-});
 
 describe("chamados por setor", () => {
   it("volume, participação e comparação, do maior para o menor", async () => {
@@ -219,9 +188,9 @@ describe("alertas de atraso", () => {
     const a = await getOverdueAlerts(db, NOW);
     expect(a.total).toBe(2);
     expect(a.critical).toBe(1);
-    expect(a.items.map((i) => [i.number, i.critical, i.overdueMinutes, i.requesterName, i.assigneeName])).toEqual([
-      ["T5", true, 60, "Rui", null],
-      ["T4", false, 1320, "Rita", "Bruno"],
+    expect(a.items.map((i) => [i.number, i.critical, i.overdueMinutes, i.requesterName])).toEqual([
+      ["T5", true, 60, "Rui"],
+      ["T4", false, 1320, "Rita"],
     ]);
     expect(a.items[0].priority).toEqual({ name: "Crítica", level: 1, color: "#EF4444" });
   });

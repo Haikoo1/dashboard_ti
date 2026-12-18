@@ -128,7 +128,7 @@ export const accessSchema = z.object({
   description: optionalClean(500),
   notes,
   categoryId: requiredId("Escolha a categoria.").max(2_147_483_647, "Escolha a categoria."),
-  visibility: z.enum(ACCESS_VISIBILITIES, { error: "Escolha quem pode ler." }).default("EQUIPE_TI"),
+  visibility: z.enum(ACCESS_VISIBILITIES, { error: "Escolha quem pode ler." }).optional(),
 });
 export type AccessInput = FormInput<z.input<typeof accessSchema>, "name" | "categoryId">;
 export type AccessData = z.output<typeof accessSchema>;

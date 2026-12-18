@@ -1,6 +1,6 @@
 "use client";
 
-// Botões de mudança de status do artigo (enviar para revisão, publicar, arquivar...).
+// Botões de mudança de status do artigo (publicar, arquivar, voltar a rascunho).
 import { useActionState } from "react";
 import type { KbArticleStatus } from "@/generated/prisma/enums";
 import { changeArticleStatusAction } from "../actions";
@@ -8,7 +8,7 @@ import { STATUS_LABEL } from "../domain/rules";
 
 const BUTTON_LABEL: Record<KbArticleStatus, string> = {
   RASCUNHO: "Voltar para rascunho",
-  EM_REVISAO: "Enviar para revisão",
+  EM_REVISAO: "Voltar para revisão",
   PUBLICADO: "Publicar",
   ARQUIVADO: "Arquivar",
 };

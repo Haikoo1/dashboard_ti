@@ -12,6 +12,8 @@ type Db = PrismaClient;
 
 /** Nível da prioridade crítica (o mesmo usado nos alertas do Dashboard). */
 export const CRITICAL_LEVEL = 1;
+/** PR antigo sem nome gravado (não deve acontecer depois da migração). */
+export const NO_REQUESTER = "Não informado";
 
 export type TicketListItem = {
   id: number;
@@ -57,7 +59,7 @@ export async function listTickets(db: Db, filters: TicketListFilters, now: Date)
       openedAt: true,
       dueAt: true,
       closedAt: true,
-      requester: { select: { name: true } },
+      requesterName: true,
       sector: { select: { name: true } },
       category: { select: { name: true } },
       priority: { select: { name: true, level: true, color: true } },
@@ -75,7 +77,7 @@ export async function listTickets(db: Db, filters: TicketListFilters, now: Date)
       number: r.number,
       title: r.title,
       status: r.status,
-      requesterName: r.requester.name,
+      requesterName: r.requesterName ?? NO_REQUESTER,
       sectorName: r.sector.name,
       categoryName: r.category.name,
       priority: r.priority,
@@ -111,7 +113,7 @@ async function buildWhere(db: Db, f: TicketListFilters, now: Date): Promise<Pris
       OR: [
         { number: { contains: q, mode: "insensitive" } },
         { title: { contains: q, mode: "insensitive" } },
-        { requester: { name: { contains: q, mode: "insensitive" } } },
+        { requesterName: { contains: q, mode: "insensitive" } },
       ],
     });
   }
@@ -205,4 +207,17 @@ export async function getFilterOptions(db: Db): Promise<FilterOptions> {
 /** Existe algum PR cadastrado? (estado vazio da listagem) */
 export async function countAllTickets(db: Db): Promise<number> {
   return db.ticket.count();
+}
+
+export type RequesterSuggestion = { name: string; sectorId: number };
+
+/** Nomes já usados em PRs, cada um com o setor do pedido mais recente (para preencher o formulário). */
+export async function listRequesters(db: Db): Promise<RequesterSuggestion[]> {
+  const rows = await db.ticket.findMany({
+    where: { requesterName: { not: null } },
+    distinct: ["requesterName"],
+    orderBy: [{ requesterName: "asc" }, { openedAt: "desc" }],
+    select: { requesterName: true, sectorId: true },
+  });
+  return rows.map((r) => ({ name: r.requesterName!, sectorId: r.sectorId }));
 }

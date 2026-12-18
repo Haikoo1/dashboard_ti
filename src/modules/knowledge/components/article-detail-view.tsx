@@ -1,5 +1,5 @@
 // Página de leitura do artigo.
-import { Calendar, FileClock, History, MessageSquarePlus, Pencil, ShieldCheck, Tag, UserRound } from "lucide-react";
+import { Calendar, FileClock, History, Pencil, Tag, UserRound } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { db } from "@/lib/db";
@@ -9,14 +9,11 @@ import { formatDate, formatDateTime } from "@/modules/dashboard/domain/format";
 import { isDatabaseReachable } from "@/modules/dashboard/queries/shared";
 import { PrintersNotice } from "@/modules/printers/components/printers-access";
 import { extractHeadings, parseMarkdown } from "../domain/markdown";
-import { VISIBILITY_LABEL, canEditArticle, canRateArticle, canSuggestUpdate, canViewArticle, canViewHistory, canViewRatingStats } from "../domain/rules";
+import { canEditArticle, canViewArticle, canViewHistory } from "../domain/rules";
 import { articleFiltersToQuery } from "../domain/search";
-import { helpfulPercent, totalVotes } from "../domain/ratings";
 import { getArticleBySlug, getRelatedArticles } from "../queries/detail";
 import { getArticleEquipment } from "../queries/equipment";
-import { getArticleRating } from "../queries/ratings";
 import { getArticleTickets } from "../queries/tickets";
-import { ArticleRating } from "./article-rating";
 import { ArticleIndex } from "./article-index";
 import { KnowledgeAccessDenied, getKnowledgeAccess } from "./knowledge-access";
 import { MarkdownView } from "./markdown-view";
@@ -47,9 +44,6 @@ export async function ArticleDetailView({ slug }: { slug: string }) {
   const related = await getRelatedArticles(db, scope, article);
   const equipment = staff ? await getArticleEquipment(db, article.id) : null;
   const tickets = staff ? await getArticleTickets(db, article.id) : [];
-  const rateable = canRateArticle(viewer, article);
-  const showStats = article.status === "PUBLICADO" && canViewRatingStats(viewer);
-  const rating = rateable || showStats ? await getArticleRating(db, article.id, viewer.id) : null;
   const tags = article.tags.map((t) => t.tag).sort((a, b) => a.displayName.localeCompare(b.displayName, "pt-BR"));
 
   return (
@@ -65,12 +59,6 @@ export async function ArticleDetailView({ slug }: { slug: string }) {
             <Link href={`/base-conhecimento/artigos/${article.slug}/historico`} className={ACTION_CLASS}>
               <History className="size-3.5" aria-hidden />
               Histórico
-            </Link>
-          )}
-          {canSuggestUpdate(viewer, article) && (
-            <Link href={`/base-conhecimento/artigos/${article.slug}/sugerir`} className={ACTION_CLASS}>
-              <MessageSquarePlus className="size-3.5" aria-hidden />
-              Sugerir atualização
             </Link>
           )}
           {canEditArticle(viewer, article) && (
@@ -111,11 +99,6 @@ export async function ArticleDetailView({ slug }: { slug: string }) {
             <span title={formatDateTime(article.updatedAt)}>{formatDate(article.updatedAt)}</span>
             {article.publishedAt && article.currentVersion > 1 ? ` · versão ${article.currentVersion}` : ""}
           </Meta>
-          {staff && (
-            <Meta icon={<ShieldCheck className="size-3.5" aria-hidden />} label="Leitura">
-              {VISIBILITY_LABEL[article.visibility]}
-            </Meta>
-          )}
         </dl>
         {tags.length > 0 && (
           <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
@@ -137,16 +120,6 @@ export async function ArticleDetailView({ slug }: { slug: string }) {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="min-w-0 rounded-xl border border-border bg-surface p-4 sm:p-6">
           <MarkdownView source={article.content} />
-          {rating && (
-            <div className="mt-6 space-y-3 border-t border-border pt-4">
-              {rateable && <ArticleRating articleId={article.id} mine={rating.mine} />}
-              {showStats && (
-                <p className="text-[11px] text-faint">
-                  Avaliações: {totalVotes(rating) === 0 ? "nenhuma ainda" : `${rating.helpful} útil · ${rating.notHelpful} não útil (${helpfulPercent(rating)}% útil)`}
-                </p>
-              )}
-            </div>
-          )}
         </div>
         <aside className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:self-start">
           <ArticleIndex headings={headings} />

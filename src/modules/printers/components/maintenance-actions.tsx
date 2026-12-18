@@ -11,8 +11,6 @@ import { cancelMaintenanceAction, concludeMaintenanceAction, openMaintenanceActi
 import { MAINTENANCE_STATUS_LABEL, MAINTENANCE_TYPE_LABEL } from "../domain/maintenance";
 import { MAINTENANCE_TYPES } from "../domain/schemas";
 
-type Technician = { id: number; name: string };
-
 export type EditableMaintenance = {
   id: number;
   type: MaintenanceType;
@@ -21,7 +19,6 @@ export type EditableMaintenance = {
   diagnosis: string | null;
   solution: string | null;
   notes: string | null;
-  technician: Technician;
   updatedAt: string;
 };
 
@@ -40,13 +37,9 @@ function useNotice() {
 
 export function OpenMaintenance({
   printerId,
-  technicians,
-  viewerId,
   suggestStatus,
 }: {
   printerId: number;
-  technicians: Technician[];
-  viewerId: number;
   suggestStatus: boolean;
 }) {
   const [notice, setNotice] = useNotice();
@@ -63,7 +56,7 @@ export function OpenMaintenance({
         {({ errorField, values }) => (
           <>
             <input type="hidden" name="printerId" value={printerId} />
-            <TypeAndTechnician type={values?.type ?? ""} technicianId={values?.technicianId ?? String(viewerId)} technicians={technicians} errorField={errorField} />
+            <TypeField type={values?.type ?? ""} errorField={errorField} />
             <Text name="problem" label="Descrição do problema" required value={values?.problem} errorField={errorField} />
             <Text name="diagnosis" label="Diagnóstico (opcional)" value={values?.diagnosis} errorField={errorField} />
             <Text name="notes" label="Observações (opcional)" value={values?.notes} errorField={errorField} />
@@ -79,17 +72,13 @@ export function OpenMaintenance({
 export function MaintenanceActions({
   maintenance: m,
   open,
-  technicians,
   suggestReactivate,
 }: {
   maintenance: EditableMaintenance;
   open: boolean;
-  technicians: Technician[];
   suggestReactivate: boolean;
 }) {
   const [notice, setNotice] = useNotice();
-  // O técnico registrado continua na lista mesmo que tenha sido desativado.
-  const options = technicians.some((t) => t.id === m.technician.id) ? technicians : [...technicians, { id: m.technician.id, name: `${m.technician.name} (inativo)` }];
   const hidden = (
     <>
       <input type="hidden" name="id" value={m.id} />
@@ -119,7 +108,7 @@ export function MaintenanceActions({
                   ))}
                 </select>
               </Field>
-              <TypeAndTechnician type={values?.type ?? m.type} technicianId={values?.technicianId ?? String(m.technician.id)} technicians={options} errorField={errorField} />
+              <TypeField type={values?.type ?? m.type} errorField={errorField} />
               <Text name="problem" label="Descrição do problema" required value={values?.problem ?? m.problem} errorField={errorField} />
               <Text name="diagnosis" label="Diagnóstico" value={values?.diagnosis ?? m.diagnosis} errorField={errorField} />
               <Text name="solution" label="Solução" value={values?.solution ?? m.solution} errorField={errorField} />
@@ -167,7 +156,7 @@ export function MaintenanceActions({
   );
 }
 
-function TypeAndTechnician({ type, technicianId, technicians, errorField }: { type: string; technicianId: string; technicians: Technician[]; errorField?: string }) {
+function TypeField({ type, errorField }: { type: string; errorField?: string }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label="Tipo" invalid={errorField === "type"}>
@@ -176,15 +165,6 @@ function TypeAndTechnician({ type, technicianId, technicians, errorField }: { ty
           {MAINTENANCE_TYPES.map((t) => (
             <option key={t} value={t}>
               {MAINTENANCE_TYPE_LABEL[t]}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label="Técnico" invalid={errorField === "technicianId"}>
-        <select name="technicianId" required defaultValue={technicianId} className={inputClass}>
-          {technicians.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
             </option>
           ))}
         </select>

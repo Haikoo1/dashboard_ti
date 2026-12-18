@@ -9,9 +9,6 @@ import { formatDate, formatNumber } from "@/modules/dashboard/domain/format";
 import { isDatabaseReachable } from "@/modules/dashboard/queries/shared";
 import { canCreateArticle } from "../domain/rules";
 import { getKnowledgeHome, type ArticleCard } from "../queries/home";
-import { getRatingIndicators } from "../queries/ratings";
-import { canViewRatingStats } from "../domain/rules";
-import { RatingIndicatorsPanel } from "./rating-indicators";
 import { KnowledgeAccessDenied, getKnowledgeAccess } from "./knowledge-access";
 import { ArticleStatusBadge } from "./status-badge";
 
@@ -20,10 +17,7 @@ export async function KnowledgeHome() {
   if (!(await isDatabaseReachable(db))) return <DatabaseOffline />;
   const access = await getKnowledgeAccess();
   if (!access.allowed) return <KnowledgeAccessDenied viewer={access.viewer} />;
-  const [data, indicators] = await Promise.all([
-    getKnowledgeHome(db, access.scope),
-    canViewRatingStats(access.viewer) ? getRatingIndicators(db, access.scope) : Promise.resolve(null),
-  ]);
+  const data = await getKnowledgeHome(db, access.scope);
 
   return (
     <div className="space-y-4">
@@ -102,7 +96,6 @@ export async function KnowledgeHome() {
         )}
       </SectionCard>
 
-      {indicators && data.total > 0 && <RatingIndicatorsPanel data={indicators} />}
 
       {data.total > 0 && (
         <div className="grid gap-4 lg:grid-cols-2">

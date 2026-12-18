@@ -19,7 +19,7 @@ export const ACTIVE_STATUS_SQL = sql`('ABERTO', 'EM_ANDAMENTO', 'PENDENTE')`;
 
 /**
  * CTE "estado_em": situação de cada PR (já aberto) no instante informado.
- * Colunas: id, prazo_em (vigente no instante), setor_id, status, responsavel_id.
+ * Colunas: id, prazo_em (vigente no instante), setor_id, status.
  */
 export function stateAtCte(at: Date) {
   return sql`
@@ -46,12 +46,7 @@ export function stateAtCte(at: Date) {
           SELECT e.status_novo FROM pr_eventos e
           WHERE e.pr_id = p.id AND e.status_novo IS NOT NULL AND e.criado_em <= ${at}::timestamptz
           ORDER BY e.criado_em DESC, e.id DESC LIMIT 1
-        ), 'ABERTO') AS status,
-        (
-          SELECT e.responsavel_novo_id FROM pr_eventos e
-          WHERE e.pr_id = p.id AND e.tipo = 'ATRIBUIDO' AND e.criado_em <= ${at}::timestamptz
-          ORDER BY e.criado_em DESC, e.id DESC LIMIT 1
-        ) AS responsavel_id
+        ), 'ABERTO') AS status
       FROM prs p
       WHERE p.aberto_em <= ${at}::timestamptz
     )`;

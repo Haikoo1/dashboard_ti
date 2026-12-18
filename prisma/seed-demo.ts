@@ -1,17 +1,17 @@
 // =============================================================================
 //  DADOS FICTÍCIOS DE DEMONSTRAÇÃO
 // =============================================================================
-// Gera setores, usuários e PRs fictícios no banco de DEMONSTRAÇÃO, para ver o
+// Gera setores, o dono único do sistema e PRs fictícios no banco de DEMONSTRAÇÃO, para ver o
 // Dashboard, os PRs e o Histórico funcionando com volume e variedade de casos
-// (transferências, mudanças de prioridade, pendências, reaberturas, cancelamentos,
-// comentários públicos e internos).
+// (mudanças de prioridade, pendências, reaberturas, cancelamentos,
+// comentários e notas internas).
 //
 // Segurança: o script se recusa a rodar se o banco de destino não terminar
 // em "_demo". O banco real (gestao_ti) nunca é tocado.
 //
 // Os dados são simulados de forma reprodutível (mesma "semente" -> mesmo
 // resultado), com datas relativas ao momento da execução, e seguem as mesmas
-// regras que o sistema real seguirá (SLA, histórico de eventos, primeira resposta).
+// regras que o sistema real seguirá (SLA, histórico de eventos).
 //
 // Uso: npm run db:demo   (recria o banco de demonstração por completo)
 import "dotenv/config";
@@ -173,12 +173,6 @@ const DESCRIPTIONS: Record<string, string> = {
 const SINCE = ["Começou hoje cedo.", "Acontece desde ontem.", "Vem acontecendo há alguns dias.", "Começou depois da última atualização."];
 const TRIED = ["Já reiniciei o computador.", "Já tentei desligar e ligar de novo.", "Um colega teve o mesmo problema.", ""];
 
-const TRANSFER_REASONS = [
-  "Redistribuição da carga de trabalho da equipe.",
-  "Técnico com mais experiência nesse tipo de problema.",
-  "Técnico anterior em férias.",
-  "Atendimento presencial necessário no outro prédio.",
-];
 const PRIORITY_REASONS = [
   "Impacto maior do que o informado na abertura: afeta o setor inteiro.",
   "Usuário encontrou alternativa temporária; impacto reduzido.",
@@ -237,13 +231,6 @@ const SECTORS = [
   ["Diretoria", 8],
 ] as const;
 
-const TECHNICIANS = [
-  ["Carlos Mendes", 30],
-  ["Juliana Rocha", 26],
-  ["Rafael Lima", 20],
-  ["Patrícia Alves", 15],
-  ["Bruno Teixeira", 9],
-] as const;
 
 const FIRST_NAMES = ["Ana", "Bruno", "Camila", "Diego", "Eduarda", "Felipe", "Gabriela", "Henrique", "Isabela", "João", "Larissa", "Marcos", "Natália", "Otávio", "Paula", "Renato", "Sabrina", "Thiago", "Vanessa", "William"];
 const LAST_NAMES = ["Almeida", "Barbosa", "Cardoso", "Dias", "Esteves", "Ferreira", "Gomes", "Martins", "Nogueira", "Oliveira", "Pereira", "Ribeiro", "Santos", "Vieira"];
@@ -295,39 +282,26 @@ async function main() {
       'TRUNCATE TABLE "notificacoes", "notificacoes_desativadas", "acesso_eventos", "acesso_segredos", "acessos", "acesso_categorias", "base_avaliacoes", "base_sugestoes", "base_versoes", "base_artigo_tags", "base_artigo_prs", "base_artigo_impressoras", "base_artigo_modelos_impressora", "base_artigo_modelos_toner", "base_artigo_fabricantes", "base_artigos", "base_tags", "movimentacoes_estoque", "instalacoes_suprimento", "suprimento_eventos", "estoque_suprimentos", "compatibilidade_toner", "modelos_toner", "impressora_eventos", "manutencoes", "impressoras", "modelos_impressora", "fabricantes", "pr_eventos", "pr_comentarios", "prs", "usuarios", "setores" RESTART IDENTITY',
     );
 
-    // --- Setores e usuários ------------------------------------------------
+    // --- Setores e dono -----------------------------------------------
     await db.sector.createMany({ data: SECTORS.map(([name]) => ({ name })) });
     const sectors = await db.sector.findMany();
     const sectorByName = new Map(sectors.map((s) => [s.name, s]));
     const ti = await db.sector.create({ data: { name: "Tecnologia da Informação" } });
 
-    await db.user.create({
+    // Sistema de usuário único: um só dono (ADMIN). Quem pede o PR é só um nome digitado.
+    const owner = await db.user.create({
       data: { name: "Marina Costa", email: "marina.costa@exemplo.demo", role: UserRole.ADMIN, sectorId: ti.id },
     });
-    await db.user.createMany({
-      data: TECHNICIANS.map(([name]) => ({
-        name,
-        email: `${slug(name)}@exemplo.demo`,
-        role: UserRole.TECNICO,
-        sectorId: ti.id,
-      })),
-    });
 
-    const requesterData: Prisma.UserCreateManyInput[] = [];
-    const usedEmails = new Set<string>();
-    while (requesterData.length < 36) {
+    const requesters: { name: string; sectorId: number }[] = [];
+    const usedNames = new Set<string>();
+    while (requesters.length < 36) {
       const name = `${rnd.pick(FIRST_NAMES)} ${rnd.pick(LAST_NAMES)}`;
-      const email = `${slug(name)}@exemplo.demo`;
-      if (usedEmails.has(email)) continue;
-      usedEmails.add(email);
+      if (usedNames.has(name)) continue;
+      usedNames.add(name);
       const sectorName = rnd.weighted(SECTORS.map(([n, w]) => [n, w] as const));
-      requesterData.push({ name, email, role: UserRole.SOLICITANTE, sectorId: sectorByName.get(sectorName)!.id });
+      requesters.push({ name, sectorId: sectorByName.get(sectorName)!.id });
     }
-    await db.user.createMany({ data: requesterData });
-
-    const users = await db.user.findMany();
-    const technicians = TECHNICIANS.map(([name, weight]) => [users.find((u) => u.name === name)!, weight] as const);
-    const requesters = users.filter((u) => u.role === UserRole.SOLICITANTE);
 
     // --- Simulação dos PRs ------------------------------------------------
     const tickets: Prisma.TicketCreateManyInput[] = [];
@@ -359,7 +333,7 @@ async function main() {
         const categoryName = rnd.weighted(Object.entries(CATEGORY_WEIGHTS));
         const category = categories.find((c) => c.name === categoryName) ?? rnd.pick(categories);
         const requester = rnd.pick(requesters);
-        let tech = rnd.weighted(technicians);
+        const tech = owner;
         const title = rnd.pick(TITLES[category.name] ?? TITLES.Outros);
         const description = [DESCRIPTIONS[title] ?? "Problema relatado pelo usuário.", rnd.pick(SINCE), rnd.pick(TRIED)]
           .filter(Boolean)
@@ -387,19 +361,19 @@ async function main() {
           events.push({ ticketId, actorId, type: TicketEventType.STATUS_ALTERADO, fromStatus: state.status, toStatus: to, detail, createdAt: new Date(clock) });
           state.status = to;
           if (to === TicketStatus.CONCLUIDO || to === TicketStatus.CANCELADO) state.closedAt = clock;
-          markFirstResponse(actorId);
+          markFirstResponse();
         };
-        const markFirstResponse = (actorId: number) => {
-          if (state.firstResponseAt === null && actorId !== requester.id) state.firstResponseAt = clock;
+        const markFirstResponse = () => {
+          if (state.firstResponseAt === null) state.firstResponseAt = clock;
         };
         const comment = (authorId: number, body: string, visibility: "PUBLICO" | "INTERNO" = "PUBLICO") => {
           commentId += 1;
           comments.push({ id: commentId, ticketId, authorId, body, visibility, createdAt: new Date(clock) });
           events.push({ ticketId, actorId: authorId, type: TicketEventType.COMENTARIO, commentId, createdAt: new Date(clock) });
-          markFirstResponse(authorId);
+          markFirstResponse();
         };
 
-        events.push({ ticketId, actorId: requester.id, type: TicketEventType.CRIADO, toStatus: TicketStatus.ABERTO, createdAt: new Date(openedAt) });
+        events.push({ ticketId, actorId: owner.id, type: TicketEventType.CRIADO, toStatus: TicketStatus.ABERTO, createdAt: new Date(openedAt) });
 
         simulate: {
           // 1) Atribuição: maioria dentro do prazo de resposta; ~12% estoura.
@@ -407,7 +381,7 @@ async function main() {
           if (!happen(clock + priority.responseSlaMinutes * MINUTE * responseFactor)) break simulate;
           events.push({ ticketId, actorId: tech.id, type: TicketEventType.ATRIBUIDO, fromAssigneeId: null, toAssigneeId: tech.id, createdAt: new Date(clock) });
           state.assigneeId = tech.id;
-          markFirstResponse(tech.id);
+          markFirstResponse();
 
           // Cancelamento ocasional (~3%)
           if (rnd.chance(0.03)) {
@@ -457,25 +431,7 @@ async function main() {
             comment(tech.id, "Analisando o problema. Retorno em breve.");
           }
 
-          // Transferência de responsável ocasional (~10%), com motivo (às vezes não informado).
-          if (rnd.chance(0.1)) {
-            const others = technicians.filter(([u]) => u.id !== tech.id);
-            const next = rnd.weighted(others);
-            if (!happen(clock + rnd.between(15, 240) * MINUTE)) break simulate;
-            events.push({
-              ticketId,
-              actorId: rnd.chance(0.5) ? tech.id : next.id,
-              type: TicketEventType.ATRIBUIDO,
-              fromAssigneeId: tech.id,
-              toAssigneeId: next.id,
-              detail: rnd.chance(0.8) ? rnd.pick(TRANSFER_REASONS) : null,
-              createdAt: new Date(clock),
-            });
-            tech = next;
-            state.assigneeId = next.id;
-          }
-
-          // Nota interna da equipe (~8%): visível só para técnicos e administradores.
+          // Nota interna (~8%).
           if (rnd.chance(0.08)) {
             if (!happen(clock + rnd.between(5, 60) * MINUTE)) break simulate;
             comment(tech.id, rnd.pick(INTERNAL_NOTES), "INTERNO");
@@ -489,7 +445,7 @@ async function main() {
             // Algumas pendências se arrastam por dias (solicitante demora a responder).
             const pendingHours = rnd.chance(0.3) ? rnd.between(24, 240) : rnd.between(1, 30);
             if (!happen(clock + pendingHours * HOUR)) break simulate;
-            comment(requester.id, "Informações enviadas.");
+            comment(owner.id, "Solicitante enviou as informações.");
             changeStatus(TicketStatus.EM_ANDAMENTO, tech.id);
           }
 
@@ -508,7 +464,7 @@ async function main() {
           // Reabertura ocasional (~4%), dentro dos 30 dias permitidos, e nova conclusão.
           if (rnd.chance(0.04)) {
             if (!happen(clock + rnd.between(4, 240) * HOUR)) break simulate;
-            comment(requester.id, "O problema voltou a acontecer.");
+            comment(owner.id, "Solicitante avisou que o problema voltou a acontecer.");
             events.push({
               ticketId,
               actorId: tech.id,
@@ -533,9 +489,9 @@ async function main() {
           status: state.status,
           priorityId: state.priorityId,
           categoryId: category.id,
-          requesterId: requester.id,
+          requesterName: requester.name,
           assigneeId: state.assigneeId,
-          sectorId: requester.sectorId!,
+          sectorId: requester.sectorId,
           openedAt: new Date(openedAt),
           firstResponseAt: state.firstResponseAt === null ? null : new Date(state.firstResponseAt),
           responseDueAt: state.responseDueAt,
@@ -576,10 +532,6 @@ async function main() {
   } finally {
     await db.$disconnect();
   }
-}
-
-function slug(name: string) {
-  return name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, ".");
 }
 
 function startOfBrtDay(t: number) {

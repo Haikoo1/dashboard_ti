@@ -9,7 +9,6 @@ const base: PrinterSnapshot = {
   sector: { id: 1, nome: "TI" },
   location: null,
   room: null,
-  responsible: null,
   ipAddress: "10.0.0.1",
   hostname: null,
   macAddress: null,

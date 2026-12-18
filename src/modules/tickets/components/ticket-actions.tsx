@@ -13,7 +13,6 @@ import {
   PencilLine,
   Play,
   RotateCcw,
-  UserRoundCog,
   X,
 } from "lucide-react";
 import { Fragment, useActionState, useState, type ReactNode } from "react";
@@ -22,7 +21,6 @@ import { cn } from "@/lib/cn";
 import { formatDateTime, formatDuration } from "@/modules/dashboard/domain/format";
 import {
   addCommentAction,
-  assignTicketAction,
   cancelTicketAction,
   changePriorityAction,
   concludeTicketAction,
@@ -56,9 +54,7 @@ export type ActionTicket = {
 };
 
 export type ActionOptions = {
-  viewerId: number;
   printers: TicketPrinterOption[];
-  technicians: { id: number; name: string }[];
   categories: { id: number; name: string }[];
   priorities: { id: number; name: string; color: string; level: number; responseSlaMinutes: number; resolutionSlaMinutes: number }[];
 };
@@ -95,11 +91,9 @@ export function TicketActionsCard({ ticket, actions, options }: { ticket: Action
       <div className="space-y-2 [&>[hidden]]:hidden">
         <div hidden={!actions.start}><StartDialog {...common} /></div>
         <div hidden={!actions.conclude}><ConcludeDialog {...common} /></div>
-        {actions.concludeBlocked && <Blocked icon={<CircleCheck className="size-4" />} label="Concluir" reason={actions.concludeBlocked} />}
         <div hidden={!actions.reopen}><ReopenDialog {...common} /></div>
         {actions.reopenBlocked && <Blocked icon={<RotateCcw className="size-4" />} label="Reabrir" reason={actions.reopenBlocked} />}
         <div hidden={!actions.pending}><PendingDialog {...common} /></div>
-        <div hidden={!actions.assign}><AssignDialog {...common} options={options} canUnassign={actions.unassign} /></div>
         <div hidden={!actions.priority}><PriorityDialog {...common} options={options} /></div>
         <div hidden={!actions.edit}><EditDialog {...common} options={options} /></div>
         <div hidden={!actions.cancel}><CancelDialog {...common} /></div>
@@ -138,10 +132,7 @@ function StartDialog({ ticket, onSuccess }: DialogProps) {
         <>
           <TicketRef ticket={ticket} />
           <p className="text-sm text-muted">O status do PR passa para <strong className="text-text">Em andamento</strong>.</p>
-          {ticket.assigneeId === null && (
-            <Hint>O PR está sem responsável: você será definido como responsável técnico.</Hint>
-          )}
-        </>
+            </>
       )}
     </FormDialog>
   );
@@ -226,7 +217,7 @@ function ReopenDialog({ ticket, onSuccess }: DialogProps) {
   return (
     <FormDialog
       title="Reabrir PR"
-      description="O PR volta para Em andamento, com o mesmo responsável e o mesmo prazo."
+      description="O PR volta para Em andamento, com o mesmo prazo."
       trigger={{ className: btn, content: <><RotateCcw className="size-4 text-warning" aria-hidden />Reabrir PR</> }}
       action={reopenTicketAction}
       submitLabel="Reabrir PR"
@@ -238,93 +229,12 @@ function ReopenDialog({ ticket, onSuccess }: DialogProps) {
           <Field label="Justificativa da reabertura *" invalid={errorField === "reason"} hint="Ex.: o problema voltou a acontecer.">
             <textarea name="reason" required autoFocus rows={3} maxLength={LIMITS.detailMax} defaultValue={values?.reason} className={textarea} />
           </Field>
-          {ticket.assigneeId === null && <Hint>Sem responsável, o PR volta como Aberto.</Hint>}
+          {ticket.assigneeId === null && <Hint>O PR volta como Aberto.</Hint>}
         </>
       )}
     </FormDialog>
   );
 }
-
-function AssignDialog({ ticket, onSuccess, options, canUnassign }: DialogProps & { options: ActionOptions; canUnassign: boolean }) {
-  const viewerIsTech = options.technicians.some((t) => t.id === options.viewerId);
-  return (
-    <FormDialog
-      title={ticket.assigneeId === null ? "Atribuir responsável" : "Trocar responsável"}
-      trigger={{
-        className: btn,
-        content: <><UserRoundCog className="size-4" aria-hidden />{ticket.assigneeId === null ? "Atribuir responsável" : "Trocar responsável"}</>,
-      }}
-      action={assignTicketAction}
-      submitLabel="Salvar"
-      onSuccess={onSuccess}
-    >
-      {({ errorField, values }) => (
-        <AssigneePicker
-          key={ticket.updatedAt.getTime()}
-          ticket={ticket}
-          technicians={options.technicians}
-          initial={values?.assigneeId ?? (ticket.assigneeId === null ? (viewerIsTech ? String(options.viewerId) : "") : String(ticket.assigneeId))}
-          viewerId={viewerIsTech ? options.viewerId : null}
-          canUnassign={canUnassign}
-          invalid={errorField === "assigneeId"}
-          reason={values?.reason}
-        />
-      )}
-    </FormDialog>
-  );
-}
-
-function AssigneePicker({
-  ticket,
-  technicians,
-  initial,
-  viewerId,
-  canUnassign,
-  invalid,
-  reason,
-}: {
-  ticket: ActionTicket;
-  technicians: ActionOptions["technicians"];
-  initial: string;
-  viewerId: number | null;
-  canUnassign: boolean;
-  invalid: boolean;
-  reason: string | undefined;
-}) {
-  const [value, setValue] = useState(initial);
-  return (
-    <>
-      <TicketRef ticket={ticket} />
-      <Field label="Responsável técnico" invalid={invalid} hint="Somente técnicos e administradores ativos.">
-        <div className="flex gap-2">
-          <select name="assigneeId" autoFocus value={value} onChange={(e) => setValue(e.target.value)} className={inputClass}>
-            <option value="" disabled={!canUnassign}>
-              {canUnassign ? "Sem responsável (remover)" : "Escolha o técnico…"}
-            </option>
-            {technicians.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-                {t.id === ticket.assigneeId ? " (atual)" : ""}
-              </option>
-            ))}
-          </select>
-          {viewerId !== null && value !== String(viewerId) && (
-            <button
-              type="button"
-              onClick={() => setValue(String(viewerId))}
-              className="shrink-0 rounded-lg border border-border-strong px-3 text-xs font-medium text-muted hover:border-gold-line hover:text-text"
-            >
-              Atribuir a mim
-            </button>
-          )}
-        </div>
-      </Field>
-      <ReasonField defaultValue={reason} hint="Ex.: redistribuição da carga, especialidade do técnico, férias." />
-      {ticket.status === "EM_ANDAMENTO" && <Hint>Em andamento, o PR precisa de responsável: só é possível trocar.</Hint>}
-    </>
-  );
-}
-
 function PriorityDialog({ ticket, onSuccess, options }: DialogProps & { options: ActionOptions }) {
   return (
     <FormDialog

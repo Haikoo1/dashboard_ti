@@ -17,11 +17,9 @@ const STYLE: Record<MaintenanceStatus, string> = {
 type Props = {
   printer: { id: number; status: PrinterStatus };
   maintenances: MaintenanceRow[];
-  technicians: { id: number; name: string }[];
-  viewerId: number;
 };
 
-export function PrinterMaintenances({ printer, maintenances, technicians, viewerId }: Props) {
+export function PrinterMaintenances({ printer, maintenances }: Props) {
   const openCount = maintenances.filter((m) => isOpenMaintenance(m.status)).length;
   return (
     <section className="rounded-xl border border-border bg-surface p-4 sm:p-5">
@@ -38,7 +36,7 @@ export function PrinterMaintenances({ printer, maintenances, technicians, viewer
         {printer.status === "INATIVA" ? (
           <p className="text-[11px] text-faint">Impressora inativa: reative-a para abrir uma manutenção.</p>
         ) : (
-          <OpenMaintenance printerId={printer.id} technicians={technicians} viewerId={viewerId} suggestStatus={statusAfterOpening(printer.status) !== null} />
+          <OpenMaintenance printerId={printer.id} suggestStatus={statusAfterOpening(printer.status) !== null} />
         )}
       </header>
 
@@ -53,7 +51,7 @@ export function PrinterMaintenances({ printer, maintenances, technicians, viewer
               </div>
               <p className="text-[11px] text-faint">
                 Aberta em {formatDateTime(m.openedAt)}
-                {m.closedAt && ` · ${MAINTENANCE_STATUS_LABEL[m.status]} em ${formatDateTime(m.closedAt)}`} · Técnico: {m.technician.name}
+                {m.closedAt && ` · ${MAINTENANCE_STATUS_LABEL[m.status]} em ${formatDateTime(m.closedAt)}`}
               </p>
               <dl className="grid gap-3 sm:grid-cols-2">
                 <Item label="Problema" value={m.problem} />
@@ -64,11 +62,10 @@ export function PrinterMaintenances({ printer, maintenances, technicians, viewer
               </dl>
               <MaintenanceActions
                 open={open}
-                technicians={technicians}
                 suggestReactivate={open && statusAfterClosing(printer.status, openCount - 1) !== null}
                 maintenance={{
                   id: m.id, type: m.type, status: m.status, problem: m.problem, diagnosis: m.diagnosis, solution: m.solution,
-                  notes: m.notes, technician: m.technician, updatedAt: m.updatedAt.toISOString(),
+                  notes: m.notes, updatedAt: m.updatedAt.toISOString(),
                 }}
               />
             </li>

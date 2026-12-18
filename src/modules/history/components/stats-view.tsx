@@ -14,7 +14,6 @@ import {
   RotateCcw,
   Target,
   Timer,
-  UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -132,11 +131,6 @@ function PeriodStats({ stats }: { stats: HistoryStats }) {
           label={`Dentro do SLA (${formatNumber(stats.onTime)} de ${formatNumber(stats.onTime + stats.late)})`}
           value={stats.onTimePercent === null ? "—" : formatPercent(stats.onTimePercent)}
         />
-        <Metric
-          icon={UsersRound}
-          label="Trocas de responsável por PR (média)"
-          value={stats.avgAssigneeChanges === null ? "—" : stats.avgAssigneeChanges.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}
-        />
         <Metric icon={Repeat} label="Problema mais recorrente" value={stats.topRecurring[0] ? `${stats.topRecurring[0].count} PRs` : "—"} hint={stats.topRecurring[0]?.label} />
       </section>
 
@@ -181,32 +175,6 @@ function PeriodStats({ stats }: { stats: HistoryStats }) {
           />
         </Card>
         <div className="space-y-4">
-          <Card title="Técnicos com mais atendimentos" subtitle="Conclusões no período (responsável no momento da conclusão)">
-            {stats.topTechnicians.length === 0 ? (
-              <p className="py-3 text-center text-sm text-faint">Nenhuma conclusão no período.</p>
-            ) : (
-              <table className="w-full text-xs">
-                <thead className="text-faint">
-                  <tr className="border-b border-border text-left">
-                    <th className="py-1.5 font-medium">Técnico</th>
-                    <th className="py-1.5 text-right font-medium">Concluídos</th>
-                    <th className="py-1.5 text-right font-medium">Tempo médio</th>
-                    <th className="py-1.5 text-right font-medium">No prazo</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {stats.topTechnicians.map((t) => (
-                    <tr key={t.name} className="border-b border-border/60 last:border-0">
-                      <td className="py-1.5 text-text">{t.name}</td>
-                      <td className="py-1.5 text-right text-muted">{formatNumber(t.concluded)}</td>
-                      <td className="py-1.5 text-right text-muted">{t.avgResolutionMinutes === null ? "—" : formatDuration(t.avgResolutionMinutes)}</td>
-                      <td className="py-1.5 text-right text-muted">{t.onTimePercent === null ? "—" : formatPercent(t.onTimePercent)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </Card>
           <Card
             title="Problemas mais recorrentes"
             subtitle="Grupos de PRs com títulos semelhantes (3 ou mais)"

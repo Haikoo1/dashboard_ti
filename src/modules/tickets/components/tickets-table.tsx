@@ -20,7 +20,6 @@ export function TicketsTable({ result }: { result: TicketListResult }) {
             <Th>Setor</Th>
             <Th>Categoria</Th>
             <Th>Prioridade</Th>
-            <Th>Responsável</Th>
             <Th>Status</Th>
             <Th>Abertura</Th>
             <Th>Prazo</Th>
@@ -69,7 +68,6 @@ function Row({ ticket: t }: { ticket: TicketListItem }) {
       <td className="px-3 py-2.5">
         <PriorityTag priority={t.priority} />
       </td>
-      <Td>{t.assigneeName ?? <span className="text-warning">Sem responsável</span>}</Td>
       <td className="px-3 py-2.5">
         <StatusBadge status={t.status} />
       </td>

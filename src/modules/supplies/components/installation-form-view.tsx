@@ -33,7 +33,7 @@ export async function InstallationFormView({ searchParams }: { searchParams: Sea
         <ArrowLeft className="size-3.5" aria-hidden />
         Voltar às instalações
       </Link>
-      <InstallationForm key={`${initial.printerId}-${initial.replacedId}-${initial.ticket}`} choices={choices} viewerId={access.viewer.id} dates={dates} initial={initial} />
+      <InstallationForm key={`${initial.printerId}-${initial.replacedId}-${initial.ticket}`} choices={choices} dates={dates} initial={initial} />
     </>
   );
 }

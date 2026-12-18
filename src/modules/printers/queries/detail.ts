@@ -14,7 +14,6 @@ export async function getPrinterDetail(db: PrismaClient, id: number) {
     include: {
       model: { include: { manufacturer: { select: { name: true } } } },
       sector: { select: { name: true, active: true } },
-      responsible: { select: { name: true, active: true } },
       events: { where: { type: "CADASTRO" }, take: 1, select: { actor: { select: { name: true } } } },
     },
   });

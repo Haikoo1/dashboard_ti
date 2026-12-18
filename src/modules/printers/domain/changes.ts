@@ -12,7 +12,6 @@ export type PrinterSnapshot = {
   sector: Ref;
   location: string | null;
   room: string | null;
-  responsible: Ref | null;
   ipAddress: string | null;
   hostname: string | null;
   macAddress: string | null;
@@ -44,7 +43,6 @@ const GROUPS: [ChangeEventType, Field[]][] = [
       ["sector", "setor"],
       ["location", "localizacao"],
       ["room", "sala"],
-      ["responsible", "responsavel"],
     ],
   ],
   [

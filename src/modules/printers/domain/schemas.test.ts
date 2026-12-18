@@ -6,7 +6,7 @@ const errorFields = (input: object) => printerSchema.safeParse({ ...minimum, ...
 
 describe("printerSchema", () => {
   it("só identificação, modelo e setor são obrigatórios; vazio vira nulo", () => {
-    expect(printerSchema.parse({ ...minimum, serialNumber: "", ipAddress: " ", responsibleId: "", connection: "" })).toEqual({
+    expect(printerSchema.parse({ ...minimum, serialNumber: "", ipAddress: " ", connection: "" })).toEqual({
       name: "IMP-FIN-01",
       modelId: 1,
       sectorId: 2,
@@ -14,7 +14,6 @@ describe("printerSchema", () => {
       assetTag: null,
       location: null,
       room: null,
-      responsibleId: null,
       ipAddress: null,
       hostname: null,
       macAddress: null,

@@ -1,6 +1,6 @@
 // Parâmetros de navegação do detalhe histórico: aba (?aba=) e página de origem (?origem=).
 
-export const HISTORY_TAB_KEYS = ["resumo", "linha-do-tempo", "responsaveis", "prioridades", "comentarios"] as const;
+export const HISTORY_TAB_KEYS = ["resumo", "linha-do-tempo", "prioridades", "comentarios"] as const;
 export type HistoryTabKey = (typeof HISTORY_TAB_KEYS)[number];
 
 export function parseHistoryTab(value: string | undefined): HistoryTabKey {

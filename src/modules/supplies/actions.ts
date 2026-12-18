@@ -2,6 +2,7 @@
 
 // Server Actions dos suprimentos. O service confere permissão e dados;
 // aqui só se lê o formulário e se converte o erro em mensagem.
+import { NO_OWNER_MESSAGE } from "@/modules/people/owner";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/components/ui/form-dialog";
@@ -109,7 +110,6 @@ export async function saveInstallationAction(_prev: ActionResult | null, form: F
       supplyId: v.supplyId,
       quantity: v.quantity ?? "",
       installedOn: v.installedOn,
-      technicianId: v.technicianId,
       notes: v.notes,
       ticket: v.ticket,
       replacedId: v.replacedId,
@@ -137,7 +137,7 @@ export async function voidInstallationAction(_prev: ActionResult | null, form: F
 async function run(form: FormData, operation: (actorId: number, values: Values) => Promise<string>): Promise<ActionResult> {
   const values = Object.fromEntries([...form.entries()].filter(([k, v]) => !k.startsWith("$") && typeof v === "string")) as Values;
   const actor = await getCurrentUser();
-  if (!actor) return { ok: false, message: "Escolha quem está usando o sistema no canto superior direito.", values };
+  if (!actor) return { ok: false, message: NO_OWNER_MESSAGE, values };
   try {
     const message = await operation(actor.id, values);
     refresh();

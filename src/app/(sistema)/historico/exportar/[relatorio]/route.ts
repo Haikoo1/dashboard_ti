@@ -1,6 +1,7 @@
 // Download dos relatórios do Histórico: /historico/exportar/listagem?formato=xlsx&status=encerrados
-// Somente leitura. Só a equipe de TI (técnicos e administradores) pode exportar;
-// os comentários internos só aparecem nesses arquivos, nunca para solicitantes.
+// Somente leitura. Só o dono, já logado, pode exportar;
+// os comentários internos também vão para esses arquivos.
+import { NO_OWNER_MESSAGE } from "@/modules/people/owner";
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requireLogin } from "@/modules/auth/require-login";
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/historico/ex
   if (!(await isDatabaseReachable(db))) return text(503, "O banco de dados não respondeu. Tente novamente em alguns instantes.");
   const viewer = await getCurrentUser();
   if (!viewer || !canAccessHistory(viewer)) {
-    return text(403, "Exportação restrita à equipe de TI. Escolha um técnico ou administrador como usuário atual.");
+    return text(403, NO_OWNER_MESSAGE);
   }
 
   const report = await buildReport(db, relatorio as ExportKind, params, viewer, new Date());

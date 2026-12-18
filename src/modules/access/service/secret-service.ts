@@ -1,8 +1,8 @@
 // Senha guardada do acesso: definir, trocar e apagar. Único lugar do cadastro que cifra.
 //
 // - A senha só existe em texto puro dentro destas funções: é validada, cifrada e descartada.
-// - Só o banco que passou pela trava (assertVaultAllowed) cifra: o banco REAL recusa até haver
-//   autenticação confiável (Etapa 12).
+// - Só o banco que passou pela trava (assertVaultAllowed) cifra: o banco REAL recusa sem
+//   sessão de login válida.
 // - Ordem de travas fixa: acessos (FOR UPDATE), depois acesso_segredos.
 // - Nada daqui sai com a senha: nem no retorno, nem no erro, nem no log, nem na auditoria.
 import type { PrismaClient } from "@/generated/prisma/client";

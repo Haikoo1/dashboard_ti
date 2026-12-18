@@ -9,29 +9,27 @@ import { saveSectorAction } from "../actions";
 import type { SectorListItem } from "../queries";
 import { Notice, PanelEmpty, StatusBadge } from "./panel-parts";
 
-export function SectorsPanel({ sectors, canEdit }: { sectors: SectorListItem[]; canEdit: boolean }) {
+export function SectorsPanel({ sectors }: { sectors: SectorListItem[] }) {
   const [notice, setNotice] = useState<string | null>(null);
 
   return (
     <section className="rounded-xl border border-border bg-surface">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
         <p className="text-xs text-faint">
-          O setor de cada PR é o do solicitante no momento da abertura; mudanças posteriores não alteram PRs antigos.
+          O setor de cada PR é o escolhido na abertura; mudanças posteriores não alteram PRs antigos.
         </p>
-        {canEdit && (
-          <SectorDialog
-            onSuccess={setNotice}
-            trigger={{
-              className: "inline-flex items-center gap-2 rounded-lg bg-gold px-3.5 py-2 text-xs font-semibold text-bg transition-colors hover:bg-gold-bright",
-              content: (
-                <>
-                  <Plus className="size-4" aria-hidden />
-                  Novo setor
-                </>
-              ),
-            }}
-          />
-        )}
+        <SectorDialog
+          onSuccess={setNotice}
+          trigger={{
+            className: "inline-flex items-center gap-2 rounded-lg bg-gold px-3.5 py-2 text-xs font-semibold text-bg transition-colors hover:bg-gold-bright",
+            content: (
+              <>
+                <Plus className="size-4" aria-hidden />
+                Novo setor
+              </>
+            ),
+          }}
+        />
       </header>
 
       {notice && <Notice message={notice} onClose={() => setNotice(null)} />}
@@ -40,7 +38,7 @@ export function SectorsPanel({ sectors, canEdit }: { sectors: SectorListItem[]; 
         <PanelEmpty
           icon={<Building2 className="size-7" strokeWidth={1.6} />}
           title="Nenhum setor cadastrado"
-          hint="Cadastre os setores da empresa (ex.: Financeiro, Comercial, TI). Solicitantes precisam de um setor."
+          hint="Cadastre os setores da empresa (ex.: Financeiro, Comercial, TI). Todo PR registra um setor."
         />
       ) : (
         <div className="overflow-x-auto">
@@ -48,34 +46,30 @@ export function SectorsPanel({ sectors, canEdit }: { sectors: SectorListItem[]; 
             <thead className="text-faint">
               <tr className="border-b border-border">
                 <th className="py-2.5 pr-3 pl-4 font-medium sm:pl-5">Setor</th>
-                <th className="px-3 py-2.5 text-right font-medium">Usuários</th>
                 <th className="px-3 py-2.5 text-right font-medium">PRs abertos pelo setor</th>
                 <th className="px-3 py-2.5 font-medium">Situação</th>
-                {canEdit && <th className="py-2.5 pr-4 pl-3 sm:pr-5" aria-label="Ações" />}
+                <th className="py-2.5 pr-4 pl-3 sm:pr-5" aria-label="Ações" />
               </tr>
             </thead>
             <tbody>
               {sectors.map((s) => (
                 <tr key={s.id} className={cn("border-b border-border/60 last:border-0", !s.active && "opacity-55")}>
                   <td className="py-2.5 pr-3 pl-4 font-medium text-text sm:pl-5">{s.name}</td>
-                  <td className="px-3 py-2.5 text-right text-muted">{s.users}</td>
                   <td className="px-3 py-2.5 text-right text-muted">{s.tickets}</td>
                   <td className="px-3 py-2.5">
                     <StatusBadge active={s.active} />
                   </td>
-                  {canEdit && (
-                    <td className="py-2.5 pr-4 pl-3 text-right sm:pr-5">
-                      <SectorDialog
-                        sector={s}
-                        onSuccess={setNotice}
-                        trigger={{
-                          className: "rounded-md p-1.5 text-faint transition-colors hover:bg-surface-3 hover:text-text",
-                          ariaLabel: `Editar ${s.name}`,
-                          content: <Pencil className="size-3.5" />,
-                        }}
-                      />
-                    </td>
-                  )}
+                  <td className="py-2.5 pr-4 pl-3 text-right sm:pr-5">
+                    <SectorDialog
+                      sector={s}
+                      onSuccess={setNotice}
+                      trigger={{
+                        className: "rounded-md p-1.5 text-faint transition-colors hover:bg-surface-3 hover:text-text",
+                        ariaLabel: `Editar ${s.name}`,
+                        content: <Pencil className="size-3.5" />,
+                      }}
+                    />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -113,7 +107,7 @@ function SectorDialog({
             <label className="flex items-center gap-2.5 text-xs text-muted">
               <input type="checkbox" name="active" defaultChecked={values ? values.active === "on" : sector.active} className="size-4 accent-[var(--gold)]" />
               Setor ativo
-              <span className="text-faint">(inativos não são oferecidos para novos usuários)</span>
+              <span className="text-faint">(inativos não são oferecidos em novos registros)</span>
             </label>
           )}
         </>

@@ -4,10 +4,8 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import type { UserRole } from "@/generated/prisma/enums";
 import { getTicketDetail, type TicketDetail } from "@/modules/tickets/queries/detail";
 import {
-  buildAssignmentHistory,
   buildOutcome,
   buildPriorityHistory,
-  type AssignmentHistory,
   type Outcome,
   type PriorityHistory,
   type TrajectoryEvent,
@@ -17,7 +15,6 @@ type Db = PrismaClient;
 
 export type TicketHistory = {
   detail: TicketDetail;
-  assignments: AssignmentHistory;
   priorities: PriorityHistory;
   outcome: Outcome;
   /** Tempo de resolução: da abertura até a conclusão atual (só PRs concluídos). */
@@ -36,9 +33,9 @@ export async function getTicketHistory(
   const user = { select: { id: true, name: true } } as const;
   const priority = { select: { name: true, level: true, color: true } } as const;
   const rows = await db.ticketEvent.findMany({
-    where: { ticketId: detail.id, type: { in: ["ATRIBUIDO", "PRIORIDADE_ALTERADA", "STATUS_ALTERADO"] } },
+    where: { ticketId: detail.id, type: { in: ["PRIORIDADE_ALTERADA", "STATUS_ALTERADO"] } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    include: { actor: user, fromAssignee: user, toAssignee: user, fromPriority: priority, toPriority: priority },
+    include: { actor: user, fromPriority: priority, toPriority: priority },
   });
   const events: TrajectoryEvent[] = rows.map((e) => ({
     id: e.id,
@@ -47,8 +44,6 @@ export async function getTicketHistory(
     actorName: e.actor.name,
     fromStatus: e.fromStatus,
     toStatus: e.toStatus,
-    fromAssignee: e.fromAssignee,
-    toAssignee: e.toAssignee,
     fromPriority: e.fromPriority,
     toPriority: e.toPriority,
     fromDueAt: e.fromDueAt,
@@ -59,10 +54,8 @@ export async function getTicketHistory(
     notes: e.notes,
   }));
 
-  const end = detail.closedAt ?? now;
   return {
     detail,
-    assignments: buildAssignmentHistory(events, end, detail.closedAt !== null),
     priorities: buildPriorityHistory(events, { priority: detail.priority, dueAt: detail.dueAt, responseDueAt: detail.responseDueAt }),
     outcome: buildOutcome(events, now, detail.status),
     resolutionMinutes:

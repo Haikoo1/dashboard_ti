@@ -20,7 +20,7 @@ export async function AccessFormView({ id }: { id?: string }) {
     return <PrintersNotice title={id !== undefined ? "Edição restrita a administradores" : "Cadastro restrito a administradores"} message="Técnicos consultam os acessos; quem cadastra e edita é o administrador." />;
   }
 
-  let initial: AccessFormValues = { visibility: "EQUIPE_TI" };
+  let initial: AccessFormValues = {};
   let status: "ATIVO" | "ARQUIVADO" | null = null;
   let currentCategoryId: number | null = null;
   if (id !== undefined) {
@@ -39,7 +39,6 @@ export async function AccessFormView({ id }: { id?: string }) {
         description: detail.description ?? "",
         notes: detail.notes ?? "",
         categoryId: String(detail.categoryId),
-        visibility: detail.visibility,
         expectedUpdatedAt: detail.updatedAt.toISOString(),
       };
     } catch (e) {

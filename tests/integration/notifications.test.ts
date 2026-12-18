@@ -46,7 +46,7 @@ const supply = async (code: string) => (await createSupply(db, ids.admin, { manu
 const buy = (supplyId: number, quantity: number) => registerMovement(db, ids.tech, { supplyId, type: "ENTRADA_COMPRA", quantity }, { now: daysAgo(1) });
 const printer = async (name: string) => (await createPrinter(db, ids.admin, { name, modelId: ids.model, sectorId: ids.sector }, { now: daysAgo(100) })).id;
 const maintenance = (printerId: number, openedAt: Date) =>
-  openMaintenance(db, ids.tech, { printerId, type: "CORRETIVA", problem: "Atolando papel", technicianId: ids.tech }, { now: openedAt });
+  openMaintenance(db, ids.tech, { printerId, type: "CORRETIVA", problem: "Atolando papel" }, { now: openedAt });
 
 const open = () => db.notification.findMany({ where: { resolvedAt: null }, orderBy: { key: "asc" } });
 

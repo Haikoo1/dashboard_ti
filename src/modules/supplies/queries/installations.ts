@@ -8,7 +8,6 @@ const include = {
   printer: { select: { id: true, name: true } },
   sector: { select: { name: true } },
   supply: { select: { id: true, name: true, code: true, type: true, color: true, manufacturer: { select: { name: true } } } },
-  technician: person,
   removedBy: person,
   voidedBy: person,
   ticket: { select: { number: true } },
@@ -55,9 +54,9 @@ export async function getInstalledPrinters(db: PrismaClient) {
   return db.printer.findMany({ where: { supplyInstallations: { some: {} } }, orderBy: { name: "asc" }, select: { id: true, name: true } });
 }
 
-/** O que o formulário precisa: impressoras e o que está nelas, compatibilidades e responsáveis. */
+/** O que o formulário precisa: impressoras e o que está nelas, compatibilidades. */
 export async function getInstallationChoices(db: PrismaClient) {
-  const [printers, compatibilities, technicians] = await Promise.all([
+  const [printers, compatibilities] = await Promise.all([
     db.printer.findMany({
       where: { status: { not: "INATIVA" } },
       orderBy: { name: "asc" },
@@ -82,9 +81,8 @@ export async function getInstallationChoices(db: PrismaClient) {
         tonerModel: { select: { id: true, name: true, code: true, type: true, color: true, active: true, manufacturer: { select: { name: true } }, stock: { select: { quantity: true } } } },
       },
     }),
-    db.user.findMany({ where: { active: true, role: { in: ["ADMIN", "TECNICO"] } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
-  return { printers, compatibilities, technicians };
+  return { printers, compatibilities };
 }
 export type InstallationChoices = Awaited<ReturnType<typeof getInstallationChoices>>;
 

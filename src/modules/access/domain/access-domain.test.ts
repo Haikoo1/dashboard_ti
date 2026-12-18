@@ -150,9 +150,9 @@ describe("endereço", () => {
 describe("cadastro", () => {
   const base = { name: "Painel do roteador", categoryId: "3" };
 
-  it("normaliza: apara texto, vazio vira nulo, categoria vira número, visibilidade padrão", () => {
+  it("normaliza: apara texto, vazio vira nulo, categoria vira número", () => {
     const data = accessSchema.parse({ ...base, name: "  Painel  ", url: "  ", username: "", description: " x ", notes: "a\r\nb", visibility: undefined });
-    expect(data).toEqual({ name: "Painel", url: null, username: null, description: "x", notes: "a\nb", categoryId: 3, visibility: "EQUIPE_TI" });
+    expect(data).toEqual({ name: "Painel", url: null, username: null, description: "x", notes: "a\nb", categoryId: 3 });
   });
 
   it("recusa nome curto, categoria ausente, visibilidade desconhecida e limites", () => {
@@ -179,7 +179,7 @@ describe("cadastro", () => {
 
   it("o schema não repassa campos que não conhece (a senha não escapa pelo cadastro)", () => {
     const data = accessSchema.parse({ ...base, secret: "S3nh4-Fict1cia", password: "x", senha: "y" }) as Record<string, unknown>;
-    expect(Object.keys(data).sort()).toEqual(["categoryId", "description", "name", "notes", "url", "username", "visibility"]);
+    expect(Object.keys(data).sort()).toEqual(["categoryId", "description", "name", "notes", "url", "username"]);
   });
 });
 

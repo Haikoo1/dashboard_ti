@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { describeActivity, type ActivityEvent } from "./activity";
-import { sortAssignees, type AssigneeStats } from "./assignees";
 import { compare } from "./comparison";
 import { elapsedTime, getDurationCalculator } from "./duration";
 import { summarizeFirstResponse, summarizeResolution, type ConclusionRow } from "./summaries";
@@ -40,8 +39,6 @@ describe("summarizeResolution", () => {
     dueAt: t("2026-03-01T14:00:00Z"),
     categoryId: 1,
     categoryName: "Hardware",
-    assigneeId: 10,
-    assigneeName: "Ana",
     ...over,
   });
 
@@ -49,7 +46,7 @@ describe("summarizeResolution", () => {
     const rows = [
       row({ ticketId: 1 }), // 120 min, no prazo
       row({ ticketId: 2, concludedAt: t("2026-03-01T14:00:00Z") }), // 240 min, exatamente no prazo
-      row({ ticketId: 3, concludedAt: t("2026-03-01T16:00:00Z"), categoryId: 2, categoryName: "Rede", assigneeId: null, assigneeName: null }), // 360, atrasado
+      row({ ticketId: 3, concludedAt: t("2026-03-01T16:00:00Z"), categoryId: 2, categoryName: "Rede" }), // 360, atrasado
     ];
     const s = summarizeResolution(rows, elapsedTime);
     expect(s.count).toBe(3);
@@ -60,10 +57,6 @@ describe("summarizeResolution", () => {
     expect(s.byCategory).toEqual([
       { id: 1, name: "Hardware", count: 2, avgMinutes: 180, onTime: 2, late: 0 },
       { id: 2, name: "Rede", count: 1, avgMinutes: 360, onTime: 0, late: 1 },
-    ]);
-    expect(s.byAssignee.map((g) => [g.name, g.count])).toEqual([
-      ["Ana", 2],
-      ["Sem responsável", 1],
     ]);
   });
 
@@ -90,39 +83,6 @@ describe("summarizeFirstResponse", () => {
   });
 });
 
-describe("sortAssignees", () => {
-  const a = (name: string, over: Partial<AssigneeStats>): AssigneeStats => ({
-    userId: name.length,
-    name,
-    assigned: 0,
-    open: 0,
-    inProgress: 0,
-    pending: 0,
-    overdue: 0,
-    concluded: 0,
-    avgResolutionMinutes: null,
-    onTimePercent: null,
-    ...over,
-  });
-  const list = [
-    a("Carla", { concluded: 5, avgResolutionMinutes: 300, overdue: 1 }),
-    a("Bruno", { concluded: 9, avgResolutionMinutes: 120, overdue: 0 }),
-    a("Ana", { concluded: 5, avgResolutionMinutes: null, overdue: 3 }),
-  ];
-  const names = (l: AssigneeStats[]) => l.map((x) => x.name);
-
-  it("quantidade: maior primeiro, empate por nome", () => {
-    expect(names(sortAssignees(list, "concluded"))).toEqual(["Bruno", "Ana", "Carla"]);
-  });
-  it("tempo médio: mais rápido primeiro e sem dado por último", () => {
-    expect(names(sortAssignees(list, "avgResolution"))).toEqual(["Bruno", "Carla", "Ana"]);
-    expect(names(sortAssignees(list, "avgResolution", "desc"))).toEqual(["Carla", "Bruno", "Ana"]);
-  });
-  it("não altera a lista original", () => {
-    sortAssignees(list, "overdue");
-    expect(names(list)).toEqual(["Carla", "Bruno", "Ana"]);
-  });
-});
 
 describe("describeActivity", () => {
   const ev = (over: Partial<ActivityEvent>): ActivityEvent => ({

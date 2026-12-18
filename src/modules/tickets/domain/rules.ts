@@ -109,7 +109,7 @@ export function canReopen(ticket: { status: TicketStatus; closedAt: Date | null 
  * agiu não for o solicitante. A abertura em si (evento CRIADO) nunca conta,
  * mesmo quando um técnico registra o PR em nome do solicitante.
  */
-export function isFirstResponse(ticket: { firstResponseAt: Date | null; requesterId: number }, actorId: number): boolean {
+export function isFirstResponse(ticket: { firstResponseAt: Date | null; requesterId: number | null }, actorId: number): boolean {
   return ticket.firstResponseAt === null && actorId !== ticket.requesterId;
 }
 

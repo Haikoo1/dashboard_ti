@@ -10,6 +10,7 @@
 // - registra a primeira resposta quando a ação vier de alguém que não é o solicitante.
 //
 // "now" é opcional e existe para os testes; nas telas, vale o horário atual.
+import { NO_OWNER_MESSAGE } from "@/modules/people/owner";
 import type { Prisma, PrismaClient, Ticket, User } from "@/generated/prisma/client";
 import type { TicketStatus } from "@/generated/prisma/enums";
 import type { z } from "zod";
@@ -56,16 +57,9 @@ export async function createTicket(db: Db, actorId: number, input: CreateTicketI
   const now = opts.now ?? new Date();
 
   return db.$transaction(async (tx) => {
-    const actor = await loadActor(tx, actorId);
-    const requester = await tx.user.findUnique({ where: { id: data.requesterId } });
-    if (!requester?.active) throw new TicketError("DADOS_INVALIDOS", "Solicitante não encontrado ou inativo.", "requesterId");
-    if (requester.sectorId === null) {
-      throw new TicketError("DADOS_INVALIDOS", "O solicitante não tem setor cadastrado. Atualize o cadastro dele antes.", "requesterId");
-    }
-    if (!isStaff(actor.role)) {
-      if (actor.id !== requester.id) throw new TicketError("SEM_PERMISSAO", "Solicitantes só podem abrir PRs em seu próprio nome.");
-      if (data.assigneeId) throw new TicketError("SEM_PERMISSAO", "Somente técnicos podem definir o responsável.");
-    }
+    const actor = await loadStaffActor(tx, actorId);
+    const sector = await tx.sector.findUnique({ where: { id: data.sectorId } });
+    if (!sector?.active) throw new TicketError("DADOS_INVALIDOS", "Setor inválido ou inativo.", "sectorId");
 
     const [category, priority] = await Promise.all([
       tx.category.findUnique({ where: { id: data.categoryId } }),
@@ -78,7 +72,7 @@ export async function createTicket(db: Db, actorId: number, input: CreateTicketI
 
     const number = await nextTicketNumber(tx, ticketNumberYear(now));
     const deadlines = deadlinesAtOpening(now, priority);
-    const respondsNow = assignee !== null && isFirstResponse({ firstResponseAt: null, requesterId: requester.id }, actor.id);
+    const respondsNow = assignee !== null && isFirstResponse({ firstResponseAt: null, requesterId: null }, actor.id);
 
     const ticket = await tx.ticket.create({
       data: {
@@ -88,9 +82,9 @@ export async function createTicket(db: Db, actorId: number, input: CreateTicketI
         status: "ABERTO",
         priorityId: priority.id,
         categoryId: category.id,
-        requesterId: requester.id,
+        requesterName: data.requesterName,
         assigneeId: assignee?.id ?? null,
-        sectorId: requester.sectorId,
+        sectorId: sector.id,
         printerId: printer?.id ?? null,
         openedAt: now,
         firstResponseAt: respondsNow ? now : null,
@@ -211,8 +205,9 @@ export async function changeTicketStatus(db: Db, actorId: number, input: ChangeS
     }
 
     let assigneeId = ticket.assigneeId;
-    if (requiresAssignee(input.to) && assigneeId === null) {
-      if (input.to !== "EM_ANDAMENTO" || !canBeAssignee(actor)) {
+    // Pendente também assume: sem a tela de atribuição, o PR ficaria sem responsável.
+    if ((requiresAssignee(input.to) || input.to === "PENDENTE") && assigneeId === null) {
+      if (!canBeAssignee(actor)) {
         throw new TicketError("DADOS_INVALIDOS", "Defina um responsável antes de concluir o PR.");
       }
       assigneeId = actor.id;
@@ -411,17 +406,14 @@ export async function editTicket(
 
 /**
  * Adiciona um comentário (permitido também em PRs encerrados).
- * Solicitantes só comentam nos próprios PRs. Todos os comentários são públicos nesta etapa.
+ * Todos os comentários são públicos nesta etapa.
  */
 export async function addComment(db: Db, actorId: number, input: { ticketId: number; body: string }, opts: Options = {}) {
   const now = opts.now ?? new Date();
   const body = parse(commentSchema, input.body);
   return db.$transaction(async (tx) => {
-    const actor = await loadActor(tx, actorId);
+    const actor = await loadStaffActor(tx, actorId);
     const ticket = await lockTicket(tx, input.ticketId);
-    if (!isStaff(actor.role) && actor.id !== ticket.requesterId) {
-      throw new TicketError("SEM_PERMISSAO", "Solicitantes só podem comentar nos próprios PRs.");
-    }
     const comment = await tx.ticketComment.create({
       data: { ticketId: ticket.id, authorId: actor.id, body, visibility: "PUBLICO", createdAt: now },
     });
@@ -456,7 +448,7 @@ function detailLabel(to: TicketStatus): string {
 
 async function loadActor(tx: Tx, actorId: number): Promise<User> {
   const actor = await tx.user.findUnique({ where: { id: actorId } });
-  if (!actor?.active) throw new TicketError("USUARIO_INVALIDO", "Usuário atual não encontrado ou inativo. Selecione outro usuário.");
+  if (!actor?.active) throw new TicketError("USUARIO_INVALIDO", NO_OWNER_MESSAGE);
   return actor;
 }
 

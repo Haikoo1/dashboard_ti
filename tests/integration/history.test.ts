@@ -36,6 +36,10 @@ const at = (hours: number) => new Date(T0.getTime() + hours * H);
 const ids = {} as Record<"tech" | "tech2" | "ana" | "joao" | "fin" | "rh" | "alta" | "baixa" | "hardware" | "impressoras", number>;
 const t = {} as Record<"impressora" | "computador" | "senha" | "teclado" | "aberto" | "acao", { id: number; number: string }>;
 
+/** Nome e setor de quem pede, como o formulário os envia. */
+const who = (requester: number) =>
+  requester === ids.ana ? { requesterName: "Ana Souza", sectorId: ids.fin } : { requesterName: "João Lima", sectorId: ids.rh };
+
 /**
  * Cenário (criado uma vez; os testes só leem):
  * - impressora: aberto 10/03 (Ana/Financeiro), concluído em 2h, reaberto, concluído de novo em 30h
@@ -65,7 +69,7 @@ beforeAll(async () => {
   Object.assign(ids, { tech: tech.id, tech2: tech2.id, ana: ana.id, joao: joao.id, fin: fin.id, rh: rh.id, alta: alta.id, baixa: baixa.id, hardware: hardware.id, impressoras: impressoras.id });
 
   const open = (title: string, requesterId: number, categoryId: number, priorityId: number, now: Date) =>
-    createTicket(db, requesterId, { title, description: "Descrição do problema relatado.", requesterId, categoryId, priorityId }, { now });
+    createTicket(db, ids.tech, { title, description: "Descrição do problema relatado.", ...who(requesterId), categoryId, priorityId }, { now });
   const start = (id: number, by: number, now: Date) => changeTicketStatus(db, by, { ticketId: id, to: "EM_ANDAMENTO" }, { now });
 
   t.impressora = await open("Impressora não imprime", ana.id, impressoras.id, alta.id, at(0));
@@ -108,13 +112,12 @@ describe("listagem histórica", () => {
     expect(r.summary).toEqual({ total: 6, concluded: 3, cancelled: 1, reopened: 1, avgResolutionMinutes: Math.round(((30 + 5 + 1) * 60) / 3) });
     const byNumber = new Map(r.items.map((i) => [i.number, i]));
     // Reaberto: tempo até a última conclusão (30h).
-    expect(byNumber.get(t.impressora.number)).toMatchObject({ reopened: true, resolutionMinutes: 30 * 60, closedAt: at(30), assignments: 1 });
-    expect(byNumber.get(t.computador.number)).toMatchObject({ assignments: 2, assignee: { name: "Tecnico Dois", current: true }, resolutionMinutes: 5 * 60 });
+    expect(byNumber.get(t.impressora.number)).toMatchObject({ reopened: true, resolutionMinutes: 30 * 60, closedAt: at(30) });
+    expect(byNumber.get(t.computador.number)).toMatchObject({ resolutionMinutes: 5 * 60 });
     // Cancelado: encerrado, sem tempo de resolução.
     expect(byNumber.get(t.senha.number)).toMatchObject({ status: "CANCELADO", closedAt: at(49), resolutionMinutes: null });
-    // Responsável removido: mostra o último registrado no histórico.
-    expect(byNumber.get(t.teclado.number)).toMatchObject({ status: "PENDENTE", assignee: { name: "Tecnico Dois", current: false } });
-    expect(byNumber.get(t.aberto.number)).toMatchObject({ assignee: null, closedAt: null, resolutionMinutes: null });
+    expect(byNumber.get(t.teclado.number)).toMatchObject({ status: "PENDENTE" });
+    expect(byNumber.get(t.aberto.number)).toMatchObject({ closedAt: null, resolutionMinutes: null });
   });
 
   it("pesquisa por número, título (sem acentos) e solicitante", async () => {
@@ -128,11 +131,9 @@ describe("listagem histórica", () => {
     expect(await numbers({ q: "%" })).toEqual([]);
   });
 
-  it("filtros combinados, filtros rápidos e responsável atual ou último", async () => {
+  it("filtros combinados e filtros rápidos", async () => {
     expect((await numbers({ status: "encerrados" })).sort()).toEqual([t.impressora.number, t.computador.number, t.senha.number, t.acao.number].sort());
     expect(await numbers({ reopened: true })).toEqual([t.impressora.number]);
-    expect(await numbers({ multipleAssignees: true })).toEqual([t.computador.number]);
-    expect(await numbers({ assigneeId: ids.tech2, status: "PENDENTE" })).toEqual([t.teclado.number]);
     expect((await numbers({ sectorId: ids.rh, categoryId: ids.hardware, priorityId: ids.alta })).sort()).toEqual([t.senha.number, t.acao.number].sort());
     expect(await numbers({ status: "encerrados", sectorId: ids.fin, q: "computador" })).toEqual([t.computador.number]);
   });
@@ -157,7 +158,7 @@ describe("listagem histórica", () => {
 
   it("paginação: 20 por página; página além do fim volta para a última", async () => {
     for (let i = 0; i < 20; i++) {
-      await createTicket(db, ids.ana, { title: `Extra ${i}`, description: "Descrição do problema.", requesterId: ids.ana, categoryId: ids.hardware, priorityId: ids.baixa }, { now: at(100 + i) });
+      await createTicket(db, ids.tech, { title: `Extra ${i}`, description: "Descrição do problema.", ...who(ids.ana), categoryId: ids.hardware, priorityId: ids.baixa }, { now: at(100 + i) });
     }
     const p1 = await listHistory(db, filters());
     expect(p1).toMatchObject({ page: 1, pageCount: 2, pageSize: 20, summary: { total: 26 } });
@@ -170,16 +171,8 @@ describe("listagem histórica", () => {
 });
 
 describe("detalhe histórico", () => {
-  it("trajetória do PR transferido: responsáveis, motivo e resultado", async () => {
+  it("trajetória do PR transferido: resultado e linha do tempo", async () => {
     const h = (await getTicketHistory(db, t.computador.number, at(200), { role: "TECNICO" }))!;
-    expect(h.assignments.entries.map((e) => [e.kind, e.from, e.to, e.reason])).toEqual([
-      ["inicial", null, "Tecnico Um", null],
-      ["transferencia", "Tecnico Um", "Tecnico Dois", "Especialista"],
-    ]);
-    expect(h.assignments.stints.map((s) => [s.name, s.minutes])).toEqual([
-      ["Tecnico Um", 60],
-      ["Tecnico Dois", 180],
-    ]);
     expect(h.outcome.closure).toMatchObject({ kind: "conclusao", text: "Fonte trocada", actorName: "Tecnico Dois", at: at(29) });
     expect(h.resolutionMinutes).toBe(5 * 60);
     // A linha do tempo vem dos eventos, em ordem cronológica.
@@ -188,7 +181,7 @@ describe("detalhe histórico", () => {
     expect(h.detail.timeline.map((e) => e.kind)).toEqual(["aberto", "atribuido", "status", "atribuido", "concluido"]);
   });
 
-  it("reaberto: duas conclusões, reabertura com justificativa; responsável removido continua no histórico", async () => {
+  it("reaberto: duas conclusões, reabertura com justificativa; pendência em aberto", async () => {
     const imp = (await getTicketHistory(db, t.impressora.number, at(200), { role: "TECNICO" }))!;
     expect(imp.outcome.entries.map((e) => [e.kind, e.text])).toEqual([
       ["conclusao", "Spooler reiniciado"],
@@ -198,8 +191,6 @@ describe("detalhe histórico", () => {
     expect(imp.resolutionMinutes).toBe(30 * 60);
 
     const tec = (await getTicketHistory(db, t.teclado.number, at(60), { role: "TECNICO" }))!;
-    expect(tec.assignments).toMatchObject({ initial: "Tecnico Dois", last: "Tecnico Dois", transfers: 0 });
-    expect(tec.assignments.entries.map((e) => e.kind)).toEqual(["inicial", "remocao"]);
     expect(tec.outcome).toMatchObject({ pendingMinutes: 8 * 60, closure: null }); // pendente desde 52h, consulta em 60h
   });
 
@@ -271,7 +262,7 @@ describe("problemas recorrentes", () => {
   it("agrupa PRs semelhantes do período, com panorama por categoria, setor e mês", async () => {
     const day = (d: number) => new Date(Date.UTC(2026, 3, d, 15)); // abril/2026, 12h em Brasília
     const open = (title: string, requesterId: number, categoryId: number, d: number) =>
-      createTicket(db, requesterId, { title, description: "Descrição do problema.", requesterId, categoryId, priorityId: ids.baixa }, { now: day(d) });
+      createTicket(db, ids.tech, { title, description: "Descrição do problema.", ...who(requesterId), categoryId, priorityId: ids.baixa }, { now: day(d) });
     await open("Impressora não imprime", ids.ana, ids.impressoras, 1);
     await open("Impressoras não imprimem", ids.joao, ids.impressoras, 2);
     await open("Impressora nao imprime", ids.ana, ids.hardware, 20);
@@ -312,13 +303,8 @@ describe("estatísticas históricas", () => {
     // 6 abertos (impressora, computador, senha, teclado, aberto, acao); 3 concluídos (a impressora, reaberta, conta uma vez).
     expect(s).toMatchObject({ registered: 6, concluded: 3, cancelled: 1, reopened: 1, avgResolutionMinutes: 12 * 60, onTime: 2, late: 1 });
     expect(s.onTimePercent).toBeCloseTo(200 / 3);
-    expect(s.avgAssigneeChanges).toBeCloseTo(2 / 6); // transferência do computador e remoção no teclado
     expect(s.monthly).toEqual([
       expect.objectContaining({ month: "2026-03", registered: 6, concluded: 3, cancelled: 1, reopened: 1 }),
-    ]);
-    expect(s.topTechnicians.map((t) => [t.name, t.concluded])).toEqual([
-      ["Tecnico Um", 2],
-      ["Tecnico Dois", 1],
     ]);
     expect(s.byPriority.map((p) => [p.name, p.registered])).toEqual([
       ["Alta", 4], // "aberto" teve a prioridade elevada para Alta no teste do detalhe
@@ -331,7 +317,7 @@ describe("estatísticas históricas", () => {
 
   it("comparação com período sem dados não mostra variação", async () => {
     const empty = await getHistoryStats(db, { start: new Date("2020-01-01T03:00:00Z"), end: new Date("2020-02-01T03:00:00Z") });
-    expect(empty).toMatchObject({ registered: 0, concluded: 0, avgResolutionMinutes: null, onTimePercent: null, avgAssigneeChanges: null });
+    expect(empty).toMatchObject({ registered: 0, concluded: 0, avgResolutionMinutes: null, onTimePercent: null });
     const current = await getHistoryStats(db, { start: new Date("2026-03-10T03:00:00Z"), end: new Date("2026-03-14T03:00:00Z") });
     expect(comparePeriods(current, empty)).toMatchObject({ sufficient: false, avgResolution: null, onTimePoints: null });
   });
@@ -362,12 +348,11 @@ describe("exportação de relatórios", () => {
     const ws = wb.getWorksheet("PRs")!;
     expect(ws.getRow(1).getCell(1).value).toBe("Número");
     const row = ws.getRow(2);
-    const opened = row.getCell(9).value as Date; // Abertura
+    const opened = row.getCell(8).value as Date; // Abertura
     expect(opened).toBeInstanceOf(Date);
     const first = consulta.items[0];
     // Horário de parede de Cuiabá (UTC-4).
     expect(opened.getTime()).toBe(first.openedAt.getTime() - 4 * 60 * 60_000);
-    expect(typeof row.getCell(13).value).toBe("number"); // Atribuições
     expect(ws.autoFilter).toBeTruthy();
 
     const pdf = await renderReport(report, "pdf");
@@ -378,11 +363,11 @@ describe("exportação de relatórios", () => {
   it("histórico individual: linha do tempo, responsáveis, prioridades e comentários (internos só para a equipe)", async () => {
     const report = (await buildReport(db, "pr", { numero: t.acao.number.toLowerCase() }, viewer, now()))!;
     const titles = report.sections.map((s) => s.title);
-    expect(titles).toEqual(["Identificação e atendimento", "Descrição", "Resultado", "Linha do tempo", "Responsáveis", "Prioridades e SLA", "Comentários"]);
+    expect(titles).toEqual(["Identificação e atendimento", "Descrição", "Resultado", "Linha do tempo", "Prioridades e SLA", "Comentários"]);
     const comments = report.sections.find((s) => s.title === "Comentários");
     expect(comments?.kind === "table" && comments.rows.map((r) => [r.body, r.visibility])).toEqual([["Nota interna", "Interno"]]);
     const wb = await sheets((await renderReport(report, "xlsx")).body);
-    expect(wb.worksheets.map((w) => w.name)).toEqual(["Identificação", "Linha do tempo", "Responsáveis", "Prioridades e SLA", "Comentários"]);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(["Identificação", "Linha do tempo", "Prioridades e SLA", "Comentários"]);
     expect(await buildReport(db, "pr", { numero: "PR-2026-9999" }, viewer, now())).toBeNull();
     expect(await buildReport(db, "pr", {}, viewer, now())).toBeNull();
   });

@@ -24,14 +24,14 @@ describe("seedDemoKnowledge", () => {
   it("cria um artigo de cada situação, com versões e tags, e não repete", async () => {
     expect(await seedDemoKnowledge(db)).toBe(7);
     const byStatus = await db.kbArticle.groupBy({ by: ["status"], _count: true });
-    expect(Object.fromEntries(byStatus.map((s) => [s.status, s._count]))).toEqual({ PUBLICADO: 4, EM_REVISAO: 1, RASCUNHO: 1, ARQUIVADO: 1 });
+    expect(Object.fromEntries(byStatus.map((s) => [s.status, s._count]))).toEqual({ PUBLICADO: 4, RASCUNHO: 2, ARQUIVADO: 1 });
 
     const toner = await db.kbArticle.findFirstOrThrow({ where: { slug: "como-trocar-o-toner-de-uma-impressora-a-laser" }, include: { versions: { orderBy: { number: "asc" } } } });
     expect(toner).toMatchObject({ currentVersion: 2, featured: true, viewCount: 128 });
     expect(toner.versions.map((v) => v.number)).toEqual([1, 2]);
     expect(await db.kbTag.count()).toBeGreaterThan(8);
-    const bySuggestion = await db.kbSuggestion.groupBy({ by: ["status"], _count: true });
-    expect(Object.fromEntries(bySuggestion.map((s) => [s.status, s._count]))).toEqual({ PENDENTE: 1, RECUSADA: 1 });
+    // Sem fila de revisão nem sugestões (uso individual).
+    expect(await db.kbSuggestion.count()).toBe(0);
     expect(await seedDemoKnowledge(db)).toBe(0);
   });
 });

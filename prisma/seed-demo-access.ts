@@ -124,7 +124,7 @@ async function vaultReady(db: PrismaClient): Promise<{ ok: true } | { ok: false;
 export async function seedDemoAccess(db: PrismaClient): Promise<number> {
   if ((await db.access.count()) > 0) return 0;
   const admin = await db.user.findFirstOrThrow({ where: { role: "ADMIN", active: true }, orderBy: { id: "asc" } });
-  const technicians = await db.user.findMany({ where: { role: "TECNICO", active: true }, orderBy: { id: "asc" } });
+  const owners = await db.user.findMany({ where: { role: "ADMIN", active: true }, orderBy: { id: "asc" } });
 
   const ready = await vaultReady(db);
   const withSecrets = ready.ok;
@@ -172,19 +172,13 @@ export async function seedDemoAccess(db: PrismaClient): Promise<number> {
   });
   if (withSecrets) await setAccessSecret(db, admin.id, { id: id("Ponto de acesso Wi-Fi do depósito"), secret: "Demo-Ficticia-04-trocada" });
 
-  for (const [i, tech] of technicians.slice(0, 3).entries()) {
+  for (const [i, tech] of owners.slice(0, 1).entries()) {
     await openAccess(db, tech.id, { id: id("Painel do servidor de arquivos") });
     await openAccess(db, tech.id, { id: id(i === 0 ? "Roteador da matriz" : "Sistema de chamados interno") });
     if (withSecrets && i < 2) {
       await revealSecret(db, tech.id, { id: id("Roteador da matriz") });
       if (i === 0) await recordSecretCopy(db, tech.id, { id: id("Roteador da matriz") });
     }
-  }
-  // Tentativa negada de exemplo: técnico tentando abrir um acesso "Somente administradores".
-  if (technicians[0]) {
-    await openAccess(db, technicians[0].id, { id: id("Servidor de backup") }).catch((e: unknown) => {
-      if (!(e instanceof AccessError)) throw e;
-    });
   }
   await openAccess(db, admin.id, { id: id("Conta administrativa de e-mail") });
 

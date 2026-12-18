@@ -1,6 +1,6 @@
 // Acesso ao Histórico: somente a equipe de TI (técnicos e administradores).
-// Sem login, a escolha do usuário identifica quem consulta; não é uma proteção
-// real (limitação documentada no README).
+// Quem protege o sistema é o login; aqui só se confere o papel de quem assina.
+import { NO_OWNER_MESSAGE } from "@/modules/people/owner";
 import { ShieldAlert, UserRoundSearch } from "lucide-react";
 import type { User } from "@/generated/prisma/client";
 import { getCurrentUser } from "@/modules/people/current-user";
@@ -21,11 +21,11 @@ export function HistoryAccessDenied({ viewer }: { viewer: User | null }) {
       <span className="mx-auto grid size-14 place-items-center rounded-2xl border border-gold-line bg-gold-soft text-gold">
         <Icon className="size-7" strokeWidth={1.6} />
       </span>
-      <h3 className="mt-4 text-base font-semibold">{viewer ? "Consulta restrita à equipe de TI" : "Escolha quem está usando o sistema"}</h3>
+      <h3 className="mt-4 text-base font-semibold">{viewer ? "Consulta restrita à equipe de TI" : "Conta não encontrada"}</h3>
       <p className="mx-auto mt-1.5 max-w-md text-sm text-muted">
         {viewer
           ? "O Histórico reúne informações internas do atendimento e é consultado por técnicos e administradores. Seus PRs continuam disponíveis em PRs."
-          : "O Histórico é consultado por técnicos e administradores. Escolha o usuário atual no canto superior direito."}
+          : NO_OWNER_MESSAGE}
       </p>
     </section>
   );

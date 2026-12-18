@@ -219,7 +219,7 @@ describe("revelar a senha", () => {
     vi.stubEnv("VITEST", "");
     const e = await rejection(revealSecret(db, ids.admin, { id: a.id }));
     expect(e.code).toBe("COFRE_FECHADO");
-    expect(e.message).toMatch(/Etapa 12/);
+    expect(e.message).toMatch(/entrar no sistema/);
     expect(e.message).not.toContain(PASSWORD);
     expect(await events({ type: "SENHA_REVELADA" })).toHaveLength(0);
     expect((await events({ type: "ACESSO_NEGADO" })).map((x) => [x.reason, x.accessId])).toEqual([["COFRE_FECHADO", a.id]]);

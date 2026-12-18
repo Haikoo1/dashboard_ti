@@ -58,6 +58,3 @@ export function requiresStatusReason(from: PrinterStatus, to: PrinterStatus): bo
 export function canChangeStatus(role: UserRole, from: PrinterStatus, to: PrinterStatus): boolean {
   return from === "INATIVA" || to === "INATIVA" ? canRegisterPrinters(role) : canOperatePrinters(role);
 }
-
-/** Quem pode ser o técnico de uma manutenção. */
-export const canBeTechnician = (user: { role: UserRole; active: boolean }) => user.active && canOperatePrinters(user.role);

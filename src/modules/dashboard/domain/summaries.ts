@@ -11,9 +11,6 @@ export type ConclusionRow = {
   dueAt: Date;
   categoryId: number;
   categoryName: string;
-  /** Responsável no momento da conclusão. */
-  assigneeId: number | null;
-  assigneeName: string | null;
 };
 
 /** Um PR aberto dentro do período, para o tempo de primeira resposta. */
@@ -40,7 +37,6 @@ export type ResolutionSummary = {
   /** % concluídos dentro do prazo (null se nenhum concluído). */
   onTimePercent: number | null;
   byCategory: TimeGroup[];
-  byAssignee: TimeGroup[];
 };
 
 export type FirstResponseSummary = {
@@ -73,7 +69,6 @@ export function summarizeResolution(rows: ConclusionRow[], calc: DurationCalcula
     late: rows.length - onTime,
     onTimePercent: rows.length === 0 ? null : (onTime / rows.length) * 100,
     byCategory: groupTimes(rows, calc, (r) => ({ id: r.categoryId, name: r.categoryName })),
-    byAssignee: groupTimes(rows, calc, (r) => ({ id: r.assigneeId, name: r.assigneeName ?? "Sem responsável" })),
   };
 }
 

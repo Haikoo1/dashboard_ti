@@ -179,7 +179,9 @@ model Ticket {
   status      TicketStatus @default(ABERTO)
   priorityId  Int          @map("prioridade_id")
   categoryId  Int          @map("categoria_id")
-  requesterId Int          @map("solicitante_id")
+  /// Usuário que pedia o PR, antes do sistema de usuário único. PRs novos não preenchem.
+  requesterId     Int?         @map("solicitante_id")
+  requesterName   String?      @map("solicitante_nome") @db.VarChar(150)
   assigneeId  Int?         @map("responsavel_id")
   /// Setor do solicitante NO MOMENTO da abertura (fato histórico).
   sectorId    Int          @map("setor_id")
@@ -198,7 +200,7 @@ model Ticket {
 
   priority  Priority        @relation(fields: [priorityId], references: [id], onDelete: Restrict)
   category  Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  requester User            @relation("TicketRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  requester       User?        @relation("TicketRequester", fields: [requesterId], references: [id], onDelete: Restrict)
   assignee  User?           @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: Restrict)
   sector    Sector          @relation(fields: [sectorId], references: [id], onDelete: Restrict)
   comments  TicketComment[]

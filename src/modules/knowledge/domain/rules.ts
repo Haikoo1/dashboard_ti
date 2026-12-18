@@ -1,6 +1,5 @@
 // Regras da Base de Conhecimento: rótulos, transições de status e quem pode fazer o quê.
-// Sem login real, o papel vem do usuário escolhido no sistema: é controle de perfil,
-// não proteção contra quem altera o cookie (limitação documentada no README; Etapa 12).
+// O sistema tem um só dono, que entra pelo login; o papel é só controle de perfil.
 import type { KbArticleStatus, KbVisibility, UserRole } from "@/generated/prisma/enums";
 
 export const STATUS_LABEL: Record<KbArticleStatus, string> = {
@@ -10,19 +9,14 @@ export const STATUS_LABEL: Record<KbArticleStatus, string> = {
   ARQUIVADO: "Arquivado",
 };
 
-export const STATUSES = ["RASCUNHO", "EM_REVISAO", "PUBLICADO", "ARQUIVADO"] as const satisfies readonly KbArticleStatus[];
-
-export const VISIBILITY_LABEL: Record<KbVisibility, string> = {
-  TODOS: "Todos os usuários",
-  EQUIPE_TI: "Equipe de TI",
-  SOMENTE_ADMIN: "Somente administradores",
-};
-
+/** Visibilidade: não aparece mais na tela (uso individual); o campo segue no banco e nas consultas. */
 export const VISIBILITIES = ["TODOS", "EQUIPE_TI", "SOMENTE_ADMIN"] as const satisfies readonly KbVisibility[];
+export const STATUSES = ["RASCUNHO", "EM_REVISAO", "PUBLICADO", "ARQUIVADO"] as const satisfies readonly KbArticleStatus[];
 
 /** Para onde cada status pode ir. Arquivado volta como rascunho (nunca é apagado). */
 const TRANSITIONS: Record<KbArticleStatus, readonly KbArticleStatus[]> = {
-  RASCUNHO: ["EM_REVISAO", "PUBLICADO", "ARQUIVADO"],
+  RASCUNHO: ["PUBLICADO", "ARQUIVADO"],
+  // Sem fila de revisão (uso individual): só artigos antigos ainda estão em revisão; saem direto.
   EM_REVISAO: ["RASCUNHO", "PUBLICADO", "ARQUIVADO"],
   PUBLICADO: ["ARQUIVADO"],
   ARQUIVADO: ["RASCUNHO"],
@@ -62,7 +56,7 @@ export const canCreateArticle = (viewer: Viewer) => isStaffViewer(viewer);
 
 /**
  * Administrador edita qualquer artigo. O técnico edita os próprios enquanto são rascunho
- * ou estão em revisão; em artigo publicado ele sugere a atualização (canSuggestUpdate).
+ * ou estão em revisão.
  */
 export function canEditArticle(viewer: Viewer, article: Pick<ArticleAccess, "status" | "authorId">): boolean {
   if (isAdmin(viewer)) return true;
@@ -70,38 +64,18 @@ export function canEditArticle(viewer: Viewer, article: Pick<ArticleAccess, "sta
   return article.authorId === viewer.id && (article.status === "RASCUNHO" || article.status === "EM_REVISAO");
 }
 
-/** O técnico sugere a atualização de artigo publicado; o administrador edita direto. */
-export function canSuggestUpdate(viewer: Viewer, article: Pick<ArticleAccess, "status">): boolean {
-  return isStaffViewer(viewer) && !isAdmin(viewer) && article.status === "PUBLICADO";
-}
-
 /** Histórico de versões: equipe de TI que pode ler o artigo (solicitante só vê a versão atual). */
 export function canViewHistory(viewer: Viewer, article: ArticleAccess): boolean {
   return isStaffViewer(viewer) && canViewArticle(viewer, article);
 }
 
-/** Restaurar versão antiga e decidir sugestões: administrador. */
+/** Restaurar versão antiga: administrador. */
 export const canRestoreVersion = isAdmin;
-export const canDecideSuggestion = isAdmin;
-
-/** A sugestão é vista pelo administrador e por quem a enviou. */
-export function canViewSuggestion(viewer: Viewer, suggestion: { authorId: number }): boolean {
-  return isAdmin(viewer) || (isStaffViewer(viewer) && viewer !== null && suggestion.authorId === viewer.id);
-}
-
-/** A fila de revisão existe para a equipe de TI (o técnico vê só o que é dele). */
-export const canUseReviewQueue = isStaffViewer;
 
 /** Publicar, arquivar, restaurar versões e administrar categorias, tipos e tags: administrador. */
 export const canPublishArticle = isAdmin;
 export const canArchiveArticle = isAdmin;
 export const canManageTaxonomy = isAdmin;
-
-/** O técnico envia o próprio artigo para revisão; o administrador envia qualquer um. */
-export function canSubmitForReview(viewer: Viewer, article: Pick<ArticleAccess, "status" | "authorId">): boolean {
-  if (article.status !== "RASCUNHO") return false;
-  return isAdmin(viewer) || (isStaffViewer(viewer) && viewer !== null && article.authorId === viewer.id);
-}
 
 /**
  * Condição de leitura para listagens: o que o usuário pode ver, no mesmo critério de canViewArticle.
@@ -141,22 +115,13 @@ export class KnowledgeError extends Error {
 
 /**
  * Quem pode levar o artigo para o status `to` (além de a transição existir no fluxo):
- * - revisão: o autor ou o administrador, a partir de rascunho;
  * - publicar e arquivar: administrador;
- * - rascunho (recusar revisão ou reabrir): administrador, ou o autor enquanto está em revisão.
+ * - rascunho (reabrir arquivado ou artigo antigo em revisão): administrador, ou o autor enquanto está em revisão.
  */
 export function canChangeStatus(viewer: Viewer, article: Pick<ArticleAccess, "status" | "authorId">, to: KbArticleStatus): boolean {
   if (!canTransition(article.status, to)) return false;
-  if (to === "EM_REVISAO") return canSubmitForReview(viewer, article);
   if (to === "PUBLICADO") return canPublishArticle(viewer);
   if (to === "ARQUIVADO") return canArchiveArticle(viewer);
   return canPublishArticle(viewer) || (article.status === "EM_REVISAO" && canEditArticle(viewer, article));
 }
 
-/** Quem avalia: quem pode ler o artigo publicado, menos o próprio autor. */
-export function canRateArticle(viewer: Viewer, article: ArticleAccess): boolean {
-  return viewer !== null && article.status === "PUBLICADO" && article.authorId !== viewer.id && canViewArticle(viewer, article);
-}
-
-/** Totais e indicadores de avaliação: equipe de TI. O solicitante só vê o próprio voto. */
-export const canViewRatingStats = isStaffViewer;

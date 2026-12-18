@@ -10,5 +10,5 @@ export async function requireLogin(): Promise<void> {
   // pré-renderização. Isso também marca a página como dinâmica na compilação.
   await connection();
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (gate(loginConfig(), token, process.env.NODE_ENV === "production") !== "allow") redirect("/login");
+  if (gate(loginConfig(), token) !== "allow") redirect("/login");
 }

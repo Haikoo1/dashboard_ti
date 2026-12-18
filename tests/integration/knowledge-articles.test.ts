@@ -119,11 +119,8 @@ describe("edição e versões", () => {
 });
 
 describe("status", () => {
-  it("segue rascunho, revisão, publicado, arquivado e volta a rascunho, sem apagar nada", async () => {
-    const a = await createArticle(db, ids.tech, input());
-    expect((await changeArticleStatus(db, ids.tech, { id: a.id, to: "EM_REVISAO" })).status).toBe("EM_REVISAO");
-    expect((await changeArticleStatus(db, ids.admin, { id: a.id, to: "RASCUNHO" })).status).toBe("RASCUNHO");
-    await changeArticleStatus(db, ids.tech, { id: a.id, to: "EM_REVISAO" });
+  it("rascunho publica direto, arquiva e volta a rascunho, sem apagar nada", async () => {
+    const a = await createArticle(db, ids.admin, input());
     expect((await changeArticleStatus(db, ids.admin, { id: a.id, to: "PUBLICADO" })).publishedAt).not.toBeNull();
     const archived = await changeArticleStatus(db, ids.admin, { id: a.id, to: "ARQUIVADO" }, { now: new Date("2026-12-08T10:00:00Z") });
     expect(archived).toMatchObject({ status: "ARQUIVADO", archivedAt: new Date("2026-12-08T10:00:00Z") });
@@ -138,20 +135,19 @@ describe("status", () => {
     const a = await createArticle(db, ids.tech, input());
     await failsWith(changeArticleStatus(db, ids.tech, { id: a.id, to: "PUBLICADO" }), "SEM_PERMISSAO");
     await failsWith(changeArticleStatus(db, ids.tech, { id: a.id, to: "ARQUIVADO" }), "SEM_PERMISSAO");
-    await failsWith(changeArticleStatus(db, ids.other, { id: a.id, to: "EM_REVISAO" }), "SEM_PERMISSAO");
-    await failsWith(changeArticleStatus(db, ids.requester, { id: a.id, to: "EM_REVISAO" }), "SEM_PERMISSAO");
+    await failsWith(changeArticleStatus(db, ids.admin, { id: a.id, to: "EM_REVISAO" }), "TRANSICAO_INVALIDA");
     await failsWith(changeArticleStatus(db, ids.admin, { id: a.id, to: "RASCUNHO" }), "TRANSICAO_INVALIDA");
     await changeArticleStatus(db, ids.admin, { id: a.id, to: "PUBLICADO" });
     await failsWith(changeArticleStatus(db, ids.admin, { id: a.id, to: "RASCUNHO" }), "TRANSICAO_INVALIDA");
     await failsWith(changeArticleStatus(db, ids.admin, { id: a.id, to: "PUBLICADO" }), "TRANSICAO_INVALIDA");
   });
 
-  it("o autor devolve o próprio artigo em revisão para rascunho", async () => {
+  it("artigo antigo que ficou em revisão ainda pode ser publicado ou devolvido", async () => {
     const a = await createArticle(db, ids.tech, input());
-    await changeArticleStatus(db, ids.tech, { id: a.id, to: "EM_REVISAO" });
-    expect((await changeArticleStatus(db, ids.tech, { id: a.id, to: "RASCUNHO" })).status).toBe("RASCUNHO");
-    await changeArticleStatus(db, ids.tech, { id: a.id, to: "EM_REVISAO" });
-    await failsWith(changeArticleStatus(db, ids.other, { id: a.id, to: "RASCUNHO" }), "SEM_PERMISSAO");
+    await db.kbArticle.update({ where: { id: a.id }, data: { status: "EM_REVISAO" } });
+    expect((await changeArticleStatus(db, ids.admin, { id: a.id, to: "RASCUNHO" })).status).toBe("RASCUNHO");
+    await db.kbArticle.update({ where: { id: a.id }, data: { status: "EM_REVISAO" } });
+    expect((await changeArticleStatus(db, ids.admin, { id: a.id, to: "PUBLICADO" })).status).toBe("PUBLICADO");
   });
 });
 

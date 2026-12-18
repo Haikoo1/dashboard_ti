@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { parseHistoryTab, parseOrigin } from "./navigation";
-import { buildAssignmentHistory, buildOutcome, buildPriorityHistory, type TrajectoryEvent } from "./trajectory";
+import { buildOutcome, buildPriorityHistory, type TrajectoryEvent } from "./trajectory";
 
 const H = 60 * 60_000;
 const T0 = new Date("2026-03-10T12:00:00Z");
 const at = (h: number) => new Date(T0.getTime() + h * H);
-const ANA = { id: 1, name: "Ana" };
-const BIA = { id: 2, name: "Bia" };
 const ALTA = { name: "Alta", level: 2, color: "#f97316" };
 const CRITICA = { name: "Crítica", level: 1, color: "#ef4444" };
 const BAIXA = { name: "Baixa", level: 4, color: "#6b7280" };
@@ -16,13 +14,11 @@ function ev(over: Partial<TrajectoryEvent>): TrajectoryEvent {
   id += 1;
   return {
     id,
-    type: "ATRIBUIDO",
+    type: "STATUS_ALTERADO",
     createdAt: T0,
     actorName: "Ator",
     fromStatus: null,
     toStatus: null,
-    fromAssignee: null,
-    toAssignee: null,
     fromPriority: null,
     toPriority: null,
     fromDueAt: null,
@@ -34,41 +30,6 @@ function ev(over: Partial<TrajectoryEvent>): TrajectoryEvent {
     ...over,
   };
 }
-
-describe("histórico de responsáveis", () => {
-  it("inicial, transferência, remoção e nova atribuição, com períodos e motivos", () => {
-    const events = [
-      ev({ createdAt: at(1), toAssignee: ANA }),
-      ev({ createdAt: at(3), fromAssignee: ANA, toAssignee: BIA, detail: "Férias" }),
-      ev({ createdAt: at(6), fromAssignee: BIA, toAssignee: null }),
-      ev({ createdAt: at(8), toAssignee: ANA }),
-      ev({ type: "STATUS_ALTERADO", createdAt: at(9), fromStatus: "ABERTO", toStatus: "EM_ANDAMENTO" }), // ignorado
-    ];
-    const h = buildAssignmentHistory(events, at(10), false);
-    expect(h.entries.map((e) => [e.kind, e.from, e.to, e.reason])).toEqual([
-      ["inicial", null, "Ana", null],
-      ["transferencia", "Ana", "Bia", "Férias"],
-      ["remocao", "Bia", null, null],
-      ["atribuicao", null, "Ana", null],
-    ]);
-    expect(h).toMatchObject({ initial: "Ana", last: "Ana", transfers: 1 });
-    expect(h.stints.map((s) => [s.name, s.minutes, s.ongoing])).toEqual([
-      ["Ana", 120, false],
-      ["Bia", 180, false],
-      ["Ana", 120, true],
-    ]);
-  });
-
-  it("removido e encerrado: último responsável é o último registrado", () => {
-    const h = buildAssignmentHistory([ev({ createdAt: at(1), toAssignee: BIA }), ev({ createdAt: at(2), fromAssignee: BIA })], at(5), true);
-    expect(h).toMatchObject({ initial: "Bia", last: "Bia", transfers: 0 });
-    expect(h.stints).toEqual([{ name: "Bia", from: at(1), to: at(2), minutes: 60, ongoing: false }]);
-  });
-
-  it("nunca atribuído", () => {
-    expect(buildAssignmentHistory([], at(1), false)).toEqual({ entries: [], stints: [], initial: null, last: null, transfers: 0 });
-  });
-});
 
 describe("histórico de prioridades", () => {
   it("prioridade e prazos originais vêm da primeira alteração; prazos são os gravados", () => {
@@ -128,7 +89,7 @@ describe("resultado do atendimento", () => {
 
 describe("navegação do detalhe histórico", () => {
   it("aba válida ou resumo", () => {
-    expect(parseHistoryTab("responsaveis")).toBe("responsaveis");
+    expect(parseHistoryTab("responsaveis")).toBe("resumo"); // aba removida
     expect(parseHistoryTab("xyz")).toBe("resumo");
     expect(parseHistoryTab(undefined)).toBe("resumo");
   });

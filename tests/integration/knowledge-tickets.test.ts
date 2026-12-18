@@ -29,7 +29,8 @@ beforeEach(async () => {
 });
 
 async function ticket(title = "Impressora do financeiro não imprime") {
-  return createTicket(db, ids.requester, { title, description: "A impressora parou de imprimir desde cedo.", requesterId: ids.requester, categoryId: ids.ticketCat, priorityId: ids.prio });
+  const sector = await db.sector.findFirstOrThrow();
+  return createTicket(db, ids.tech, { title, description: "A impressora parou de imprimir desde cedo.", requesterName: "Ana", sectorId: sector.id, categoryId: ids.ticketCat, priorityId: ids.prio });
 }
 async function conclude(ticketId: number, solution = "Reiniciado o serviço de spooler e limpa a fila.") {
   await changeTicketStatus(db, ids.tech, { ticketId, to: "EM_ANDAMENTO" });

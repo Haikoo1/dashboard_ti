@@ -16,7 +16,7 @@ beforeAll(async () => {
   const hp = await createManufacturer(db, admin.id, { name: "HP" });
   const model = await createPrinterModel(db, admin.id, { manufacturerId: hp.id, name: "M404", technology: "LASER", color: "nao", features: "Duplex" });
   const base = { modelId: model.id, sectorId: ti.id, ipAddress: "10.0.0.1" };
-  id = (await createPrinter(db, admin.id, { ...base, name: "IMP-A", responsibleId: admin.id }, { now: new Date("2026-03-10T12:00:00Z") })).id;
+  id = (await createPrinter(db, admin.id, { ...base, name: "IMP-A", }, { now: new Date("2026-03-10T12:00:00Z") })).id;
   await createPrinter(db, admin.id, { ...base, name: "IMP-B" });
 });
 
@@ -27,7 +27,6 @@ describe("getPrinterDetail", () => {
       status: "ATIVA",
       model: { name: "M404", technology: "LASER", color: false, features: "Duplex", manufacturer: { name: "HP" } },
       sector: { name: "TI" },
-      responsible: { name: "Ana" },
       registeredBy: "Ana",
       createdAt: new Date("2026-03-10T12:00:00Z"),
       duplicates: [{ name: "IMP-B", what: "IP" }],

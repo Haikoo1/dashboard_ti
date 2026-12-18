@@ -44,7 +44,7 @@ export type TicketDetail = {
   printer: { id: number; name: string; status: PrinterStatus; location: string | null; room: string | null; sector: { name: string } } | null;
   /** Setor registrado na abertura (fato histórico, não muda com o cadastro). */
   sector: string;
-  requester: { id: number; name: string; email: string; active: boolean };
+  requester: { name: string };
   assignee: { id: number; name: string; email: string } | null;
   /** Quando o responsável atual foi atribuído. */
   assignedAt: Date | null;
@@ -90,13 +90,13 @@ export async function getTicketDetail(
       dueAt: true,
       assigneeId: true,
       requesterId: true,
+      requesterName: true,
       categoryId: true,
       priorityId: true,
       priority: { select: { name: true, color: true, level: true, responseSlaMinutes: true, resolutionSlaMinutes: true } },
       category: { select: { name: true } },
       sector: { select: { name: true } },
       printer: { select: { id: true, name: true, status: true, location: true, room: true, sector: { select: { name: true } } } },
-      requester: { select: { id: true, name: true, email: true, active: true } },
       assignee: { select: { id: true, name: true, email: true } },
     },
   });
@@ -158,7 +158,7 @@ export async function getTicketDetail(
     priorityId: ticket.priorityId,
     sector: ticket.sector.name,
     printer: ticket.printer,
-    requester: ticket.requester,
+    requester: { name: ticket.requesterName ?? "Não informado" },
     assignee: ticket.assignee,
     assignedAt,
     openedAt: ticket.openedAt,

@@ -2,6 +2,7 @@
 
 // Server Actions dos PRs. Toda a validação e as regras ficam no service;
 // aqui só se identifica o usuário atual e se traduz o resultado para a tela.
+import { NO_OWNER_MESSAGE } from "@/modules/people/owner";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -9,7 +10,6 @@ import { getCurrentUser } from "@/modules/people/current-user";
 import { TicketError } from "./domain/rules";
 import {
   addComment,
-  assignTicket,
   cancelTicket,
   changeTicketPriority,
   changeTicketStatus,
@@ -33,7 +33,7 @@ export async function createTicketAction(_prev: Result | null, form: FormData): 
   const values = formValues(form);
   const actor = await getCurrentUser();
   if (!actor) {
-    return { ok: false, message: "Escolha o usuário atual (canto superior direito) antes de abrir um PR.", values };
+    return { ok: false, message: NO_OWNER_MESSAGE, values };
   }
 
   let number: string;
@@ -41,11 +41,10 @@ export async function createTicketAction(_prev: Result | null, form: FormData): 
     const ticket = await createTicket(db, actor.id, {
       title: values.title ?? "",
       description: values.description ?? "",
-      // Solicitantes só abrem PRs em seu nome (o service também confere).
-      requesterId: actor.role === "SOLICITANTE" ? actor.id : (values.requesterId as never),
+      requesterName: values.requesterName ?? "",
+      sectorId: values.sectorId as never,
       categoryId: values.categoryId as never,
       priorityId: values.priorityId as never,
-      assigneeId: values.assigneeId ? (values.assigneeId as never) : null,
       printerId: values.printerId ? (values.printerId as never) : null,
     });
     number = ticket.number;
@@ -63,14 +62,6 @@ export async function createTicketAction(_prev: Result | null, form: FormData): 
 // Todo formulário envia "ticketId" e "expectedUpdatedAt" (versão que a tela
 // tinha): se outra pessoa alterou o PR nesse meio-tempo, a alteração é recusada.
 // ---------------------------------------------------------------------------
-
-export async function assignTicketAction(_prev: Result | null, form: FormData): Promise<Result> {
-  return run(form, "assigneeId", async (actorId, v) => {
-    const assigneeId = v.assigneeId ? Number(v.assigneeId) : null;
-    await assignTicket(db, actorId, { ticketId: ticketId(v), assigneeId, reason: v.reason, expectedUpdatedAt: expected(v) });
-    return assigneeId === null ? "Responsável removido." : "Responsável atualizado.";
-  });
-}
 
 export async function startTicketAction(_prev: Result | null, form: FormData): Promise<Result> {
   return run(form, undefined, async (actorId, v) => {
@@ -156,7 +147,7 @@ async function run(
 ): Promise<Result> {
   const values = formValues(form);
   const actor = await getCurrentUser();
-  if (!actor) return { ok: false, message: "Escolha o usuário atual (canto superior direito) antes de continuar.", values };
+  if (!actor) return { ok: false, message: NO_OWNER_MESSAGE, values };
   try {
     const message = await operation(actor.id, values);
     refresh();

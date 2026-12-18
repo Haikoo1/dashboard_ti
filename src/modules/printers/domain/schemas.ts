@@ -58,7 +58,6 @@ export const printerSchema = z.object({
   assetTag: optionalCode(50),
   location: optionalText(150),
   room: optionalText(100),
-  responsibleId: optional(z.coerce.number().int().positive()),
   ipAddress: optional(ipAddress),
   hostname: optional(hostname),
   macAddress: optional(macAddress),
@@ -79,7 +78,6 @@ export const MAINTENANCE_TYPES = ["PREVENTIVA", "CORRETIVA", "LIMPEZA", "TROCA_D
 const maintenanceFields = {
   type: z.enum(MAINTENANCE_TYPES, { error: "Escolha o tipo de manutenção." }),
   problem: requiredText("a descrição do problema", 5, 5000),
-  technicianId: requiredId("Escolha o técnico."),
   diagnosis: optionalText(5000),
   notes: optionalText(5000),
 };

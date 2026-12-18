@@ -10,7 +10,6 @@ import { formatMonth } from "../domain/recurrence";
 import { RECURRENCE_PERIOD_LABEL, type RecurrenceFilters } from "../domain/recurrence-filters";
 import { comparePeriods } from "../domain/stats-compare";
 import { COMPARISON_LABEL, resolveComparison, resolveStatsPeriod, type StatsFilters } from "../domain/stats-period";
-import { ASSIGNMENT_KIND_LABEL } from "../domain/trajectory";
 import type { SolutionFilters } from "../domain/solutions";
 import { getTicketHistory } from "../queries/detail";
 import { listHistory } from "../queries/list";
@@ -31,14 +30,13 @@ const limitNote = (shown: number, total: number) =>
 
 /** Nomes das opções usadas nos filtros (para descrever os filtros em texto). */
 async function names(db: Db) {
-  const [categories, sectors, priorities, users] = await Promise.all([
+  const [categories, sectors, priorities] = await Promise.all([
     db.category.findMany({ select: { id: true, name: true } }),
     db.sector.findMany({ select: { id: true, name: true } }),
     db.priority.findMany({ select: { id: true, name: true } }),
-    db.user.findMany({ select: { id: true, name: true } }),
   ]);
   const map = (list: { id: number; name: string }[]) => (id?: number) => (id ? (list.find((x) => x.id === id)?.name ?? `#${id}`) : undefined);
-  return { category: map(categories), sector: map(sectors), priority: map(priorities), user: map(users) };
+  return { category: map(categories), sector: map(sectors), priority: map(priorities) };
 }
 
 const day = (iso?: string) => (iso ? iso.split("-").reverse().join("/") : undefined);
@@ -59,13 +57,11 @@ export async function buildListReport(db: Db, filters: HistoryFilters, viewer: V
     { key: "sector", header: "Setor", type: "text", width: 16 },
     { key: "category", header: "Categoria", type: "text", width: 16 },
     { key: "priority", header: "Prioridade", type: "text", width: 10 },
-    { key: "assignee", header: "Responsável (atual ou último)", type: "text", width: 20 },
     { key: "status", header: "Status", type: "text", width: 12 },
     { key: "openedAt", header: "Abertura", type: "datetime" },
     { key: "closedAt", header: "Encerramento", type: "datetime" },
     { key: "resolution", header: "Resolução (h)", type: "hours", width: 10 },
     { key: "reopened", header: "Reaberto", type: "text", width: 9 },
-    { key: "assignments", header: "Atribuições", type: "integer", width: 10 },
   ];
   return {
     title: "Histórico de PRs: listagem",
@@ -79,9 +75,7 @@ export async function buildListReport(db: Db, filters: HistoryFilters, viewer: V
       ["Prioridade", n.priority(filters.priorityId)],
       ["Categoria", n.category(filters.categoryId)],
       ["Setor", n.sector(filters.sectorId)],
-      ["Responsável (atual ou último)", n.user(filters.assigneeId)],
       ["Reabertos", filters.reopened && "Somente reabertos"],
-      ["Atribuições", filters.multipleAssignees && "Somente com várias atribuições"],
       ["Abertura", range(filters.openedFrom, filters.openedTo)],
       ["Encerramento", range(filters.closedFrom, filters.closedTo)],
       ["Ordenação", `${HISTORY_SORT_LABEL[filters.sort]} (${filters.direction === "asc" ? "crescente" : "decrescente"})`],
@@ -110,13 +104,11 @@ export async function buildListReport(db: Db, filters: HistoryFilters, viewer: V
           sector: t.sectorName,
           category: t.categoryName,
           priority: t.priority.name,
-          assignee: t.assignee ? `${t.assignee.name}${t.assignee.current ? "" : " (último)"}` : null,
           status: STATUS_LABEL[t.status],
           openedAt: t.openedAt,
           closedAt: t.closedAt,
           resolution: toHours(t.resolutionMinutes),
           reopened: t.reopened ? "Sim" : "Não",
-          assignments: t.assignments,
         })),
       },
     ],
@@ -154,9 +146,6 @@ export async function buildTicketReport(db: Db, number: string, viewer: Viewer, 
           { label: "Impressora", value: d.printer?.name ?? null },
           { label: "Prioridade atual", value: d.priority.name },
           { label: "Prioridade original", value: h.priorities.original.name },
-          { label: "Responsável inicial", value: h.assignments.initial },
-          { label: d.assignee ? "Responsável atual" : "Último responsável", value: h.assignments.last },
-          { label: "Transferências", value: h.assignments.transfers, type: "integer" },
           { label: "Abertura", value: d.openedAt, type: "datetime" },
           { label: "Primeira resposta", value: d.firstResponseAt, type: "datetime" },
           { label: "Prazo original de resolução", value: h.priorities.originalDueAt, type: "datetime" },
@@ -203,26 +192,6 @@ export async function buildTicketReport(db: Db, number: string, viewer: Viewer, 
           action: e.action,
           changes: e.changes.map((c) => (c.long ? `${c.label} alterada` : `${c.label}: ${c.from} -> ${c.to}`)).join("; ") || null,
           notes: e.notes.map((x) => `${x.label}: ${x.text}`).join("; ") || null,
-        })),
-      },
-      {
-        kind: "table",
-        title: "Responsáveis",
-        columns: [
-          { key: "at", header: "Data e hora", type: "datetime" },
-          { key: "kind", header: "Tipo", type: "text", width: 18 },
-          { key: "from", header: "De", type: "text", width: 18 },
-          { key: "to", header: "Para", type: "text", width: 18 },
-          { key: "actor", header: "Registrado por", type: "text", width: 18 },
-          { key: "reason", header: "Motivo", type: "text", width: 34 },
-        ],
-        rows: h.assignments.entries.map((e) => ({
-          at: e.at,
-          kind: ASSIGNMENT_KIND_LABEL[e.kind],
-          from: e.from,
-          to: e.to ?? "sem responsável",
-          actor: e.actorName,
-          reason: e.reason ?? "não registrado",
         })),
       },
       {
@@ -460,7 +429,6 @@ export async function buildStatsReport(db: Db, filters: StatsFilters, viewer: Vi
           { label: "PRs reabertos", value: s.reopened, type: "integer" },
           { label: "Tempo médio de resolução (h)", value: toHours(s.avgResolutionMinutes), type: "hours" },
           { label: "Dentro do SLA", value: pct(s.onTimePercent), type: "percent" },
-          { label: "Trocas de responsável por PR", value: s.avgAssigneeChanges, type: "decimal" },
           { label: "Problema mais recorrente", value: s.topRecurring[0] ? `${s.topRecurring[0].label} (${s.topRecurring[0].count})` : null },
         ],
       },
@@ -501,17 +469,6 @@ export async function buildStatsReport(db: Db, filters: StatsFilters, viewer: Vi
           ...s.bySector.map((x) => ({ group: "Setor", name: x.name, registered: x.registered })),
           ...s.byPriority.map((x) => ({ group: "Prioridade", name: x.name, registered: x.registered })),
         ],
-      },
-      {
-        kind: "table",
-        title: "Técnicos",
-        columns: [
-          { key: "name", header: "Técnico", type: "text", width: 20 },
-          { key: "concluded", header: "Concluídos", type: "integer" },
-          { key: "avg", header: "Tempo médio (h)", type: "hours" },
-          { key: "sla", header: "No prazo", type: "percent" },
-        ],
-        rows: s.topTechnicians.map((t) => ({ name: t.name, concluded: t.concluded, avg: toHours(t.avgResolutionMinutes), sla: t.onTimePercent })),
       },
       {
         kind: "table",

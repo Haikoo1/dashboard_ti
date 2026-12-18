@@ -48,12 +48,8 @@ export type HistoryFilters = {
   priorityId?: number;
   categoryId?: number;
   sectorId?: number;
-  /** Responsável atual ou, se não houver, o último que o histórico registra. */
-  assigneeId?: number;
   /** PRs reabertos ao menos uma vez. */
   reopened?: true;
-  /** PRs que tiveram mais de um responsável atribuído. */
-  multipleAssignees?: true;
   /** Período de abertura (dias inteiros, horário do sistema). */
   openedFrom?: string;
   openedTo?: string;
@@ -72,9 +68,7 @@ export const HISTORY_PARAM = {
   priorityId: "prioridade",
   categoryId: "categoria",
   sectorId: "setor",
-  assigneeId: "responsavel",
   reopened: "reabertos",
-  multipleAssignees: "transferidos",
   openedFrom: "aberto_de",
   openedTo: "aberto_ate",
   closedFrom: "encerrado_de",
@@ -97,9 +91,7 @@ const FIELDS = {
   priorityId: id,
   categoryId: id,
   sectorId: id,
-  assigneeId: id,
   reopened: flag,
-  multipleAssignees: flag,
   openedFrom: isoDate,
   openedTo: isoDate,
   closedFrom: isoDate,
@@ -163,7 +155,6 @@ export const QUICK_FILTERS = [
   { key: "concluidos", label: "Concluídos", apply: { status: "CONCLUIDO" } },
   { key: "cancelados", label: "Cancelados", apply: { status: "CANCELADO" } },
   { key: "reabertos", label: "Reabertos", apply: { reopened: true } },
-  { key: "transferidos", label: "Várias atribuições", apply: { multipleAssignees: true } },
 ] as const satisfies readonly { key: string; label: string; apply: Partial<HistoryFilters> }[];
 
 /** O filtro rápido está ligado com os filtros atuais? */

@@ -2,12 +2,12 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { SESSION_COOKIE, SESSION_MAX_AGE, attemptLimiter, createSessionToken, limiterKey, loginConfig, verifyPassword } from "./domain/login";
+import { passwordLimiter } from "./limiter";
+import { MAX_PASSWORD_LENGTH, SESSION_COOKIE, SESSION_MAX_AGE, createSessionToken, limiterKey, loginConfig, verifyPassword } from "./domain/login";
 
 export type LoginResult = { message: string };
 
-const limiter = attemptLimiter();
-const MAX_PASSWORD_LENGTH = 200;
+const limiter = passwordLimiter;
 
 export async function loginAction(_prev: LoginResult | null, form: FormData): Promise<LoginResult> {
   const config = loginConfig();

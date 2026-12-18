@@ -1,5 +1,6 @@
 // Entrada de todas as telas do cofre: quem está usando o sistema, o que o perfil pode fazer e o
-// estado da trava de senhas. Sem login, é controle de perfil e não proteção real (Etapa 12).
+// estado da trava de senhas. Quem protege o sistema é o login.
+import { NO_OWNER_MESSAGE } from "@/modules/people/owner";
 import { Info, ShieldAlert } from "lucide-react";
 import type { User } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -26,8 +27,8 @@ export function VaultAccessDenied({ viewer }: { viewer: User | null }) {
   ) : (
     <PrintersNotice
       restricted={false}
-      title="Escolha quem está usando o sistema"
-      message="O cofre de acessos é usado por técnicos e administradores. Escolha o usuário atual no canto superior direito."
+      title="Conta não encontrada"
+      message={NO_OWNER_MESSAGE}
     />
   );
 }
@@ -39,8 +40,7 @@ export function VaultBanner({ policy }: { policy: SecretsPolicy }) {
       <p role="status" className="flex items-start gap-2 rounded-lg border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">
         <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
         <span>
-          Senhas bloqueadas: o sistema ainda não tem login confiável, então o banco real não guarda nem mostra senhas (Etapa 12). Você pode cadastrar o
-          acesso, o endereço e o usuário; a senha continua no seu gerenciador de senhas.
+          Senhas bloqueadas: a sessão não está válida. Saia e entre de novo para guardar ou ver senhas.
         </span>
       </p>
     );

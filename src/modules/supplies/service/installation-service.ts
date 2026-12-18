@@ -4,7 +4,7 @@ import type { PrismaClient, SupplyInstallation } from "@/generated/prisma/client
 import { parseTicketNumber } from "@/modules/tickets/queries/detail";
 import { ACTIVE_STATUSES } from "@/modules/tickets/status";
 import { resolveInstalledAt } from "../domain/installation";
-import { SupplyError, canOperateSupplies } from "../domain/rules";
+import { SupplyError } from "../domain/rules";
 import { installationSchema, voidSchema, type InstallationInput, type VoidInput } from "../domain/schemas";
 import { loadOperator, loadRegistrar, parse, type Tx } from "./shared";
 import { lockStock, postMovement, postReversal } from "./stock-ledger";
@@ -27,10 +27,6 @@ export async function installSupply(db: PrismaClient, actorId: number, input: In
     const compatible = await tx.tonerCompatibility.findFirst({ where: { printerModelId: printer.modelId, tonerModelId: data.supplyId, active: true } });
     if (!compatible) throw new SupplyError("DADOS_INVALIDOS", "Este suprimento não é compatível com o modelo da impressora.", "supplyId");
 
-    const technicianId = data.technicianId ?? actorId;
-    const technician = await tx.user.findUnique({ where: { id: technicianId } });
-    if (!technician?.active || !canOperateSupplies(technician.role)) throw new SupplyError("DADOS_INVALIDOS", "O responsável deve ser alguém ativo da equipe de TI.", "technicianId");
-
     const previous = data.replacedId ? await loadReplaceable(tx, data.replacedId, printer.id, installedAt) : null;
     const returned = previous && data.removalDestination === "DEVOLVIDO_ESTOQUE" ? previous : null;
     await lockStocks(tx, [data.supplyId, ...(returned ? [returned.supplyId] : [])]);
@@ -43,7 +39,7 @@ export async function installSupply(db: PrismaClient, actorId: number, input: In
         quantity: data.quantity,
         installedAt,
         createdAt: now,
-        technicianId,
+        technicianId: actorId,
         registeredById: actorId,
         notes: data.notes,
         ticketId: ticket?.id,

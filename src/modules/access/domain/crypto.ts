@@ -18,7 +18,7 @@
 // devolvê-la a quem não pediu.
 //
 // Criptografar protege o dado parado (banco, backup). Não identifica quem pede o segredo:
-// isso é papel da autenticação (Etapa 12) e da trava em identity-trust.ts.
+// isso é papel do login e da trava em identity-trust.ts.
 //
 // Cifrar e decifrar exigem um `VaultContext`, que SÓ a trava (assertVaultAllowed) emite: ele
 // carrega o ambiente e as chaves daquele banco, então não dá para cifrar sem passar pela trava

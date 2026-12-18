@@ -139,11 +139,11 @@ describe("proxy", () => {
     for (const path of ["/dashboard", "/login"]) expect(proxy(request(path)).status, path).toBe(503);
   });
 
-  it("em desenvolvimento sem login configurado, segue aberto como antes", () => {
+  it("em desenvolvimento sem login configurado, também fica fechado", () => {
     vi.stubEnv("LOGIN_USUARIO", "");
     vi.stubEnv("LOGIN_SENHA_HASH", "");
     vi.stubEnv("SESSAO_SEGREDO", "");
-    expect(passes(proxy(request("/dashboard")))).toBe(true);
+    for (const path of ["/dashboard", "/login"]) expect(proxy(request(path)).status, path).toBe(503);
   });
 });
 

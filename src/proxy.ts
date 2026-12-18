@@ -6,7 +6,7 @@ const NOT_CONFIGURED =
   "Login não configurado. Gere os valores com npm run login:senha e cadastre LOGIN_USUARIO, LOGIN_SENHA_HASH e SESSAO_SEGREDO nas variáveis de ambiente.";
 
 export function proxy(request: NextRequest) {
-  const decision = gate(loginConfig(), request.cookies.get(SESSION_COOKIE)?.value, process.env.NODE_ENV === "production");
+  const decision = gate(loginConfig(), request.cookies.get(SESSION_COOKIE)?.value);
   if (decision === "misconfigured") return plain(503, NOT_CONFIGURED);
   if (decision === "allow" || request.nextUrl.pathname === "/login") return NextResponse.next();
   if (request.method !== "GET" && request.method !== "HEAD") return refuse(request);

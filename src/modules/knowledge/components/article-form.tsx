@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useActionState, useRef, useState, type ReactNode } from "react";
 import { Field, inputClass } from "@/components/ui/form-dialog";
 import { saveArticleAction } from "../actions";
-import { VISIBILITIES, VISIBILITY_LABEL } from "../domain/rules";
 import type { EquipmentChoices } from "../queries/equipment";
 import { EquipmentPicker } from "./equipment-picker";
 import { MarkdownToolbar } from "./markdown-toolbar";
@@ -131,15 +130,6 @@ export function ArticleForm({ initial, types, categories, tagSuggestions, equipm
           </Field>
           {values.fromSolution === "1" && <input type="hidden" name="fromSolution" value="1" />}
         </div>
-        <Field label="Quem pode ler (depois de publicado) *" invalid={error === "visibility"}>
-          <select name="visibility" defaultValue={values.visibility ?? "EQUIPE_TI"} className={inputClass}>
-            {VISIBILITIES.map((v) => (
-              <option key={v} value={v}>
-                {VISIBILITY_LABEL[v]}
-              </option>
-            ))}
-          </select>
-        </Field>
         {isAdmin && (
           <label className="flex items-center gap-2.5 self-end pb-2 text-xs text-muted">
             <input type="checkbox" name="featured" defaultChecked={values.featured === "on"} className="size-4 accent-[var(--gold)]" />

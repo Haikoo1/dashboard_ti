@@ -2,6 +2,7 @@
 
 // Server Actions da Base de Conhecimento. O service confere permissão e dados;
 // aqui só se lê o formulário e se converte o erro em mensagem.
+import { NO_OWNER_MESSAGE } from "@/modules/people/owner";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/components/ui/form-dialog";
@@ -9,8 +10,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/modules/people/current-user";
 import { STATUSES, KnowledgeError } from "./domain/rules";
 import { changeArticleStatus, createArticle, updateArticle } from "./service/article-service";
-import { createSuggestion, decideSuggestion, restoreVersion } from "./service/review-service";
-import { rateArticle, removeRating } from "./service/rating-service";
+import { restoreVersion } from "./service/version-service";
 import { registerArticleView } from "./service/view-service";
 import { createCategory, createType, updateCategory, updateTag, updateType } from "./service/taxonomy-service";
 
@@ -25,7 +25,6 @@ export async function saveArticleAction(_prev: ActionResult | null, form: FormDa
       content: v.content ?? "",
       typeId: v.typeId,
       categoryId: v.categoryId,
-      visibility: v.visibility as never,
       keywords: v.keywords,
       tags: v.tags,
       tickets: v.tickets,
@@ -95,31 +94,10 @@ export async function restoreVersionAction(_prev: ActionResult | null, form: For
   });
 }
 
-export async function saveSuggestionAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const result = await run(form, async (actorId, v) => {
-    await createSuggestion(db, actorId, { articleId: Number(v.articleId), title: v.title ?? "", summary: v.summary ?? "", content: v.content ?? "", reason: v.reason ?? "" });
-    return "Sugestão enviada.";
-  });
-  // redirect() funciona lançando uma exceção: precisa ficar fora do try.
-  if (result.ok) redirect("/base-conhecimento/revisao?enviada=1");
-  return result;
-}
-
-export async function decideSuggestionAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const result = await run(form, async (actorId, v) => {
-    const decision = v.decision === "APLICAR" || v.decision === "RECUSAR" ? v.decision : null;
-    if (!decision) throw new KnowledgeError("DADOS_INVALIDOS", "Decisão inválida.");
-    await decideSuggestion(db, actorId, { id: Number(v.id), decision, note: v.note });
-    return decision === "APLICAR" ? "Sugestão aplicada." : "Sugestão recusada.";
-  });
-  if (result.ok) redirect("/base-conhecimento/revisao?decidida=1");
-  return result;
-}
-
 async function run(form: FormData, operation: (actorId: number, values: Values) => Promise<string>): Promise<ActionResult> {
   const values = Object.fromEntries([...form.entries()].filter(([k, v]) => !k.startsWith("$") && typeof v === "string")) as Values;
   const actor = await getCurrentUser();
-  if (!actor) return { ok: false, message: "Escolha quem está usando o sistema no canto superior direito.", values };
+  if (!actor) return { ok: false, message: NO_OWNER_MESSAGE, values };
   try {
     const message = await operation(actor.id, values);
     refresh();
@@ -145,17 +123,3 @@ export async function registerViewAction(articleId: number): Promise<void> {
   }
 }
 
-export async function rateArticleAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  return run(form, async (actorId, v) => {
-    if (v.helpful !== "sim" && v.helpful !== "nao") throw new KnowledgeError("DADOS_INVALIDOS", "Escolha Sim ou Não.");
-    await rateArticle(db, actorId, { articleId: Number(v.articleId), helpful: v.helpful === "sim", reason: v.reason });
-    return "Obrigado pela avaliação.";
-  });
-}
-
-export async function removeRatingAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  return run(form, async (actorId, v) => {
-    await removeRating(db, actorId, Number(v.articleId));
-    return "Avaliação removida.";
-  });
-}

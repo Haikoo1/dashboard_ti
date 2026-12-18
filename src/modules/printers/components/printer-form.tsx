@@ -76,7 +76,6 @@ export function PrinterForm({ initial, options, canRegister }: { initial: Printe
 
       <Section icon={MapPin} title="Localização">
         {select("sectorId", "Setor", options.sectors.map((s): Choice => [s.id, s.name]), "Escolha o setor…", { required: true })}
-        {select("responsibleId", "Responsável pelo equipamento", options.users.map((u): Choice => [u.id, u.name]), "Não informado")}
         {text("location", "Localização física", { maxLength: 150, placeholder: "Ex.: 2º andar, corredor leste" })}
         {text("room", "Sala ou complemento", { maxLength: 100 })}
       </Section>

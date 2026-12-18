@@ -58,8 +58,8 @@ describe("instalação", () => {
   });
 
   it("data informada vale para a instalação; a movimentação guarda a hora do registro", async () => {
-    const done = await install({ installedOn: "2026-03-10", technicianId: ids.admin });
-    expect(done).toMatchObject({ installedAt: new Date("2026-03-10T16:00:00Z") /* meio-dia em Cuiabá */, createdAt: NOW, technicianId: ids.admin });
+    const done = await install({ installedOn: "2026-03-10", technicianId: ids.admin } as never);
+    expect(done).toMatchObject({ installedAt: new Date("2026-03-10T16:00:00Z") /* meio-dia em Cuiabá */, createdAt: NOW, technicianId: ids.tech }); // o técnico é quem registra
     expect(await db.stockMovement.findFirstOrThrow({ where: { installationId: done.id } })).toMatchObject({ createdAt: NOW });
   });
 
@@ -95,7 +95,6 @@ describe("instalação", () => {
 
   it("solicitante não instala nem é responsável", async () => {
     await failsWith(install({}, ids.user), "SEM_PERMISSAO");
-    await failsWith(install({ technicianId: ids.user }), "DADOS_INVALIDOS", "technicianId");
   });
 });
 
@@ -187,6 +186,5 @@ describe("consultas", () => {
     const printer = choices.printers.find((p) => p.id === ids.printer)!;
     expect(printer.supplyInstallations.map((i) => i.id)).toEqual([second.id]);
     expect(choices.compatibilities.map((c) => c.tonerModel.code).sort()).toEqual(["A1", "A1X"]);
-    expect(choices.technicians.map((t) => t.id).sort()).toEqual([ids.admin, ids.tech].sort());
   });
 });

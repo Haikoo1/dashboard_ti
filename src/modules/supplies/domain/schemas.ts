@@ -92,7 +92,6 @@ export const installationSchema = z
     quantity: wholeNumber("Informe uma quantidade inteira maior que zero.", 1),
     /** AAAA-MM-DD; vazia: hoje. */
     installedOn: optional(z.string()),
-    technicianId: optional(z.coerce.number().int().positive()),
     notes: optionalText(5000),
     /** Número do PR atendido (PR-AAAA-NNNN). */
     ticket: optionalText(20),
@@ -115,7 +114,6 @@ export type InstallationInput = {
   supplyId: number | string;
   quantity: number | string;
   installedOn?: string;
-  technicianId?: number | string;
   notes?: string;
   ticket?: string;
   replacedId?: number | string;

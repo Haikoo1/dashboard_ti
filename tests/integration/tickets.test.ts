@@ -90,14 +90,15 @@ beforeEach(async () => {
   };
 });
 
-function open(over: Partial<Parameters<typeof createTicket>[2]> = {}, actor = ids.requester, now = T0) {
+function open(over: Partial<Parameters<typeof createTicket>[2]> = {}, actor = ids.tech, now = T0) {
   return createTicket(
     db,
     actor,
     {
       title: "Computador não liga",
       description: "O computador da recepção não liga desde cedo.",
-      requesterId: ids.requester,
+      requesterName: "Ana Souza",
+      sectorId: ids.sectorFin,
       categoryId: ids.hardware,
       priorityId: ids.alta,
       ...over,
@@ -127,12 +128,13 @@ async function counts() {
 // ---------------------------------------------------------------------------
 
 describe("abertura de PR", () => {
-  it("grava o PR com número, status, prazos, setor do solicitante e o evento de criação", async () => {
+  it("grava o PR com número, status, prazos, solicitante digitado e o evento de criação", async () => {
     const t = await open();
     expect(t).toMatchObject({
       number: "PR-2026-0001",
       status: "ABERTO",
-      requesterId: ids.requester,
+      requesterName: "Ana Souza",
+      requesterId: null,
       sectorId: ids.sectorFin,
       assigneeId: null,
       firstResponseAt: null,
@@ -143,18 +145,18 @@ describe("abertura de PR", () => {
     });
     const ev = await events(t.id);
     expect(ev).toHaveLength(1);
-    expect(ev[0]).toMatchObject({ type: "CRIADO", toStatus: "ABERTO", actorId: ids.requester, createdAt: T0 });
+    expect(ev[0]).toMatchObject({ type: "CRIADO", toStatus: "ABERTO", actorId: ids.tech, createdAt: T0 });
   });
 
   it("numeração sequencial por ano, também com aberturas simultâneas", async () => {
     const created = await Promise.all(Array.from({ length: 20 }, () => open()));
     const numbers = created.map((t) => t.number).sort();
     expect(numbers).toEqual(Array.from({ length: 20 }, (_, i) => `PR-2026-${String(i + 1).padStart(4, "0")}`));
-    const nextYear = await open({}, ids.requester, new Date("2027-01-02T12:00:00Z"));
+    const nextYear = await open({}, ids.tech, new Date("2027-01-02T12:00:00Z"));
     expect(nextYear.number).toBe("PR-2027-0001");
   });
 
-  it("técnico registrando em nome do solicitante: abertura não conta como primeira resposta", async () => {
+  it("registro em nome de quem pediu: abertura não conta como primeira resposta", async () => {
     const t = await open({}, ids.tech);
     expect(t.firstResponseAt).toBeNull();
     expect((await events(t.id))[0].actorId).toBe(ids.tech);
@@ -169,7 +171,7 @@ describe("abertura de PR", () => {
   it("rejeita dados inválidos sem gravar nada", async () => {
     await expectError(open({ title: "   " }), "DADOS_INVALIDOS");
     await expectError(open({ description: "curta" }), "DADOS_INVALIDOS");
-    await expectError(open({ requesterId: ids.noSector }, ids.tech), "DADOS_INVALIDOS");
+    await expectError(open({ sectorId: 9999 }), "DADOS_INVALIDOS");
     await expectError(open({ assigneeId: ids.techInactive }, ids.tech), "DADOS_INVALIDOS");
     await expectError(open({ assigneeId: ids.requester2 }, ids.tech), "DADOS_INVALIDOS");
     await expectError(open({ priorityId: 9999 }), "DADOS_INVALIDOS");
@@ -180,14 +182,14 @@ describe("abertura de PR", () => {
     const field = async (p: Promise<unknown>) => p.then(() => null, (e: TicketError) => e.field);
     expect(await field(open({ title: "ab" }))).toBe("title");
     expect(await field(open({ description: "" }))).toBe("description");
-    expect(await field(open({ requesterId: ids.noSector }, ids.tech))).toBe("requesterId");
+    expect(await field(open({ sectorId: 9999 }))).toBe("sectorId");
+    expect(await field(open({ requesterName: " " }))).toBe("requesterName");
     expect(await field(open({ priorityId: 9999 }))).toBe("priorityId");
     expect(await field(open({ assigneeId: ids.requester2 }, ids.tech))).toBe("assigneeId");
   });
 
-  it("solicitante só abre PR em seu nome e sem definir responsável", async () => {
-    await expectError(open({ requesterId: ids.requester2 }), "SEM_PERMISSAO");
-    await expectError(open({ assigneeId: ids.tech }), "SEM_PERMISSAO");
+  it("quem não é da equipe não abre PR", async () => {
+    await expectError(open({}, ids.requester), "SEM_PERMISSAO");
   });
 });
 
@@ -220,7 +222,6 @@ describe("status", () => {
 
   it("transições inválidas e PR encerrado travado (comentário continua permitido)", async () => {
     const t = await open();
-    await expectError(concludeTicket(db, ids.tech, { ticketId: t.id, solution: "Resolvido" }, { now: at(1) }), "DADOS_INVALIDOS");
     await cancelTicket(db, ids.tech, { ticketId: t.id, reason: "Duplicado do PR-2026-0001" }, { now: at(1) });
     const before = await counts();
     await expectError(changeTicketStatus(db, ids.tech, { ticketId: t.id, to: "EM_ANDAMENTO" }, { now: at(2) }), "PR_ENCERRADO");
@@ -228,7 +229,7 @@ describe("status", () => {
     await expectError(changeTicketPriority(db, ids.tech, { ticketId: t.id, priorityId: ids.baixa }, { now: at(2) }), "PR_ENCERRADO");
     await expectError(editTicket(db, ids.tech, { ticketId: t.id, title: "Outro título" }, { now: at(2) }), "PR_ENCERRADO");
     expect(await counts()).toEqual(before);
-    await addComment(db, ids.requester, { ticketId: t.id, body: "Ok, obrigado." }, { now: at(3) });
+    await addComment(db, ids.tech, { ticketId: t.id, body: "Ok, obrigado." }, { now: at(3) });
     expect((await counts()).comments).toBe(before.comments + 1);
   });
 
@@ -340,17 +341,15 @@ describe("edição", () => {
 });
 
 describe("comentários e primeira resposta", () => {
-  it("comentário do solicitante não é primeira resposta; o do técnico é", async () => {
+  it("o comentário é a primeira resposta", async () => {
     const t = await open();
-    await addComment(db, ids.requester, { ticketId: t.id, body: "Alguma novidade?" }, { now: at(1) });
-    expect((await db.ticket.findUniqueOrThrow({ where: { id: t.id } })).firstResponseAt).toBeNull();
     const c = await addComment(db, ids.tech, { ticketId: t.id, body: "Verificando agora." }, { now: at(2) });
     expect((await db.ticket.findUniqueOrThrow({ where: { id: t.id } })).firstResponseAt).toEqual(at(2));
     expect(c).toMatchObject({ authorId: ids.tech, visibility: "PUBLICO", createdAt: at(2) });
     expect((await events(t.id)).filter((e) => e.type === "COMENTARIO").map((e) => e.commentId)).toContain(c.id);
   });
 
-  it("solicitante não comenta em PR de outra pessoa; comentário vazio é rejeitado", async () => {
+  it("só a equipe comenta; comentário vazio é rejeitado", async () => {
     const t = await open();
     await expectError(addComment(db, ids.requester2, { ticketId: t.id, body: "Oi" }), "SEM_PERMISSAO");
     await expectError(addComment(db, ids.tech, { ticketId: t.id, body: "   " }), "DADOS_INVALIDOS");
@@ -422,11 +421,11 @@ describe("listagem de PRs", () => {
 
   async function scenario() {
     const a = await open({ title: "Impressora do RH sem tinta", priorityId: ids.critica, assigneeId: ids.tech }, ids.tech); // vence +4h
-    const b = await open({ title: "Senha do e-mail expirada", priorityId: ids.baixa }, ids.requester, at(1)); // vence +73h
+    const b = await open({ title: "Senha do e-mail expirada", priorityId: ids.baixa }, ids.tech, at(1)); // vence +73h
     const c = await createTicket(
       db,
       ids.tech,
-      { title: "Monitor piscando", description: "O monitor pisca a cada minuto.", requesterId: ids.requester2, categoryId: ids.software, priorityId: ids.alta },
+      { title: "Monitor piscando", description: "O monitor pisca a cada minuto.", requesterName: "Bruno Lima", sectorId: ids.sectorFin, categoryId: ids.software, priorityId: ids.alta },
       { now: at(2) },
     ); // vence +10h
     await changeTicketStatus(db, ids.tech, { ticketId: c.id, to: "PENDENTE", detail: "Aguardando o usuário" }, { now: at(3) });
@@ -445,9 +444,9 @@ describe("listagem de PRs", () => {
     const { a, b, c } = await scenario();
     const ids_ = async (f: Partial<TicketListFilters>, now = at(3)) => (await listTickets(db, filters(f), now)).items.map((t) => t.id).sort();
     expect(await ids_({ status: "PENDENTE" })).toEqual([c.id]);
-    expect(await ids_({ assignee: ids.tech })).toEqual([a.id]);
-    // Colocar como pendente não exige responsável: "c" continua sem ninguém.
-    expect(await ids_({ assignee: "nenhum" })).toEqual([b.id, c.id].sort());
+    expect(await ids_({ assignee: ids.tech })).toEqual([a.id, c.id].sort());
+    // Colocar como pendente também assume o PR: só "b" continua sem ninguém.
+    expect(await ids_({ assignee: "nenhum" })).toEqual([b.id]);
     expect(await ids_({ categoryId: ids.software })).toEqual([c.id]);
     expect(await ids_({ sectorId: ids.sectorFin })).toEqual([a.id, b.id, c.id].sort());
     expect(await ids_({ situation: "critico" })).toEqual([a.id]);
@@ -458,7 +457,7 @@ describe("listagem de PRs", () => {
 
   it("período de abertura em dias inteiros (horário de Brasília) e ordenação", async () => {
     await scenario();
-    const late = await open({ title: "Aberto no dia seguinte" }, ids.requester, mar(11, 23, 30));
+    const late = await open({ title: "Aberto no dia seguinte" }, ids.tech, mar(11, 23, 30));
     const day10 = await listTickets(db, filters({ openedFrom: "2026-03-10", openedTo: "2026-03-10" }), at(48));
     expect(day10.total).toBe(3);
     const day11 = await listTickets(db, filters({ openedFrom: "2026-03-11" }), at(48));
@@ -501,7 +500,7 @@ describe("detalhes do PR", () => {
 
   it("reúne atendimento, prazos, comentários e a linha do tempo completa", async () => {
     const t = await open({ priorityId: ids.media }, ids.tech);
-    await addComment(db, ids.requester, { ticketId: t.id, body: "Ainda não liga." }, { now: at(0.5) });
+    await addComment(db, ids.tech, { ticketId: t.id, body: "Ainda não liga." }, { now: at(0.5) });
     await assignTicket(db, ids.admin, { ticketId: t.id, assigneeId: ids.tech2 }, { now: at(1) });
     await changeTicketPriority(db, ids.admin, { ticketId: t.id, priorityId: ids.critica }, { now: at(2) });
     await changeTicketStatus(db, ids.tech2, { ticketId: t.id, to: "PENDENTE", detail: "Aguardando peça" }, { now: at(3) });
@@ -514,23 +513,23 @@ describe("detalhes do PR", () => {
       status: "PENDENTE",
       critical: true,
       sector: "Financeiro",
-      requester: { name: "Ana", email: "ana@teste.local" },
+      requester: { name: "Ana Souza" },
       assignee: { name: "Tecnico Dois" },
       assignedAt: at(1),
-      firstResponseAt: at(1),
+      firstResponseAt: at(0.5),
       elapsedMinutes: 420,
       dueAt: at(6),
       resolutionSla: { kind: "atrasado" },
-      responseSla: { kind: "respondido_no_prazo", minutes: 60 },
+      responseSla: { kind: "respondido_no_prazo", minutes: 30 },
       statusNote: { status: "PENDENTE", detail: "Aguardando peça", actorName: "Tecnico Dois" },
     });
     expect(d.comments.map((c) => [c.author.name, c.byRequester])).toEqual([
-      ["Ana", true],
+      ["Tecnico Um", false],
       ["Tecnico Dois", false],
     ]);
     expect(d.timeline.map((e) => [e.actorName, e.kind])).toEqual([
       ["Tecnico Um", "aberto"],
-      ["Ana", "comentario"],
+      ["Tecnico Um", "comentario"],
       ["Admin", "atribuido"],
       ["Admin", "prioridade"],
       ["Tecnico Dois", "status"],
@@ -585,10 +584,10 @@ describe("links do Dashboard para a listagem", () => {
     await reopenTicket(db, ids.tech, { ticketId: a.id, reason: "Voltou" }, { now: at(30) });
     await concludeTicket(db, ids.tech, { ticketId: a.id, solution: "Feito de novo" }, { now: at(50) });
     // b: aberto e cancelado em 11/03 (encerrado, mas não concluído)
-    const b = await open({}, ids.requester, at(24));
+    const b = await open({}, ids.tech, at(24));
     await cancelTicket(db, ids.tech, { ticketId: b.id, reason: "Duplicado" }, { now: at(25) });
     // c: aberto e concluído em 12/03
-    const c = await open({}, ids.requester, at(48));
+    const c = await open({}, ids.tech, at(48));
     await changeTicketStatus(db, ids.tech, { ticketId: c.id, to: "EM_ANDAMENTO" }, { now: at(48.5) });
     await concludeTicket(db, ids.tech, { ticketId: c.id, solution: "Feito" }, { now: at(49) });
 
@@ -612,9 +611,9 @@ describe("links do Dashboard para a listagem", () => {
   it("cards de situação (período até hoje) batem com a listagem", async () => {
     const a = await open({ priorityId: ids.critica });
     await changeTicketStatus(db, ids.tech, { ticketId: a.id, to: "EM_ANDAMENTO" }, { now: at(1) });
-    const b = await open({}, ids.requester, at(2));
+    const b = await open({}, ids.tech, at(2));
     await changeTicketStatus(db, ids.tech, { ticketId: b.id, to: "PENDENTE", detail: "Aguardando" }, { now: at(3) });
-    await open({}, ids.requester, at(4));
+    await open({}, ids.tech, at(4));
 
     const now = at(6);
     const range = resolvePeriod({ periodo: "7d" }, now);
@@ -633,7 +632,7 @@ describe("integridade do histórico (validação final)", () => {
   it("todas as operações do service deixam o banco íntegro; alteração por fora do service é detectada", async () => {
     // Um PR com todas as operações possíveis.
     const t = await open({ priorityId: ids.media });
-    await addComment(db, ids.requester, { ticketId: t.id, body: "Alguma novidade?" }, { now: at(0.5) });
+    await addComment(db, ids.tech, { ticketId: t.id, body: "Alguma novidade?" }, { now: at(0.5) });
     await assignTicket(db, ids.admin, { ticketId: t.id, assigneeId: ids.tech2 }, { now: at(1) });
     await changeTicketPriority(db, ids.admin, { ticketId: t.id, priorityId: ids.critica }, { now: at(1.5) });
     await editTicket(db, ids.tech2, { ticketId: t.id, title: "Computador não liga mais", categoryId: ids.software }, { now: at(2) });
@@ -644,14 +643,14 @@ describe("integridade do histórico (validação final)", () => {
     await changeTicketPriority(db, ids.tech, { ticketId: t.id, priorityId: ids.baixa }, { now: at(6) });
     await changeTicketStatus(db, ids.tech2, { ticketId: t.id, to: "EM_ANDAMENTO" }, { now: at(7) }); // assume automaticamente
     await concludeTicket(db, ids.tech2, { ticketId: t.id, solution: "Fonte trocada", notes: "Garantia" }, { now: at(8) });
-    await addComment(db, ids.requester, { ticketId: t.id, body: "Funcionou, obrigado." }, { now: at(9) });
+    await addComment(db, ids.tech, { ticketId: t.id, body: "Funcionou, obrigado." }, { now: at(9) });
     await reopenTicket(db, ids.tech, { ticketId: t.id, reason: "Voltou a desligar" }, { now: at(30) });
     await concludeTicket(db, ids.tech2, { ticketId: t.id, solution: "Cabo trocado" }, { now: at(31) });
     // Outros: cancelado, aberto por técnico já com responsável, e um sem nenhuma ação.
-    const c = await open({}, ids.requester, at(1));
+    const c = await open({}, ids.tech, at(1));
     await cancelTicket(db, ids.admin, { ticketId: c.id, reason: "Duplicado" }, { now: at(2) });
     await open({ assigneeId: ids.tech }, ids.tech, at(3));
-    await open({ priorityId: ids.baixa }, ids.requester, at(4));
+    await open({ priorityId: ids.baixa }, ids.tech, at(4));
 
     const report = await checkIntegrity(db, at(40));
     expect(report).toMatchObject({ tickets: 4, comments: 2, ticketProblems: [], generalProblems: [] });

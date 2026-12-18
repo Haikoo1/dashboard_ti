@@ -4,7 +4,7 @@
 import type { Maintenance, PrismaClient } from "@/generated/prisma/client";
 import type { MaintenanceType } from "@/generated/prisma/enums";
 import { MAINTENANCE_STATUS_LABEL, isOpenMaintenance, statusAfterClosing, statusAfterOpening } from "../domain/maintenance";
-import { PrinterError, canBeTechnician } from "../domain/rules";
+import { PrinterError } from "../domain/rules";
 import { cancelMaintenanceSchema, concludeMaintenanceSchema, openMaintenanceSchema, updateMaintenanceSchema } from "../domain/schemas";
 import { applyStatus } from "./printer-service";
 import { loadOperator, lockPrinter, parse, type Tx } from "./shared";
@@ -12,7 +12,7 @@ import { loadOperator, lockPrinter, parse, type Tx } from "./shared";
 type Db = PrismaClient;
 type Options = { now?: Date };
 type Expected = { expectedUpdatedAt?: Date };
-type Fields = { type: MaintenanceType; problem: string; technicianId: number; diagnosis?: string; notes?: string };
+type Fields = { type: MaintenanceType; problem: string; diagnosis?: string; notes?: string };
 type Changes = Record<string, { de: unknown; para: unknown }>;
 
 export async function openMaintenance(
@@ -29,10 +29,9 @@ export async function openMaintenance(
     if (printer.status === "INATIVA") {
       throw new PrinterError("TRANSICAO_INVALIDA", "Impressora inativa não recebe manutenção. Reative-a antes.");
     }
-    const technician = await loadTechnician(tx, data.technicianId);
-    const maintenance = await tx.maintenance.create({ data: { ...data, openedAt: now } });
+    const maintenance = await tx.maintenance.create({ data: { ...data, technicianId: actor.id, openedAt: now } });
     await addEvent(tx, maintenance, actor.id, "MANUTENCAO_ABERTA", now, {
-      changes: diff({}, { tipo: data.type, tecnico: technician, problema: data.problem, diagnostico: data.diagnosis, observacoes: data.notes }),
+      changes: diff({}, { tipo: data.type, tecnico: { id: actor.id, nome: actor.name }, problema: data.problem, diagnostico: data.diagnosis, observacoes: data.notes }),
     });
     const to = input.changeStatus ? statusAfterOpening(printer.status) : null;
     if (to) {
@@ -56,15 +55,13 @@ export async function updateMaintenance(
     if (current.status === "EM_ANDAMENTO" && data.status === "ABERTA") {
       throw new PrinterError("TRANSICAO_INVALIDA", "Uma manutenção em andamento não volta para aberta.", "status");
     }
-    const before = await tx.user.findUniqueOrThrow({ where: { id: current.technicianId }, select: { id: true, name: true } });
-    const technician = data.technicianId === current.technicianId ? { id: before.id, nome: before.name } : await loadTechnician(tx, data.technicianId);
     const changes = diff(
       {
-        situacao: current.status, tecnico: { id: before.id, nome: before.name }, tipo: current.type, problema: current.problem,
+        situacao: current.status, tipo: current.type, problema: current.problem,
         diagnostico: current.diagnosis, solucao: current.solution, observacoes: current.notes,
       },
       {
-        situacao: data.status, tecnico: technician, tipo: data.type, problema: data.problem,
+        situacao: data.status, tipo: data.type, problema: data.problem,
         diagnostico: data.diagnosis, solucao: data.solution, observacoes: data.notes,
       },
     );
@@ -159,12 +156,6 @@ async function lockMaintenance(tx: Tx, id: number, expectedUpdatedAt?: Date) {
     throw new PrinterError("TRANSICAO_INVALIDA", `Manutenção ${MAINTENANCE_STATUS_LABEL[current.status].toLowerCase()} não pode mais ser alterada.`);
   }
   return { current, printer };
-}
-
-async function loadTechnician(tx: Tx, id: number) {
-  const user = await tx.user.findUnique({ where: { id } });
-  if (!user || !canBeTechnician(user)) throw new PrinterError("DADOS_INVALIDOS", "Técnico inválido ou inativo.", "technicianId");
-  return { id, nome: user.name };
 }
 
 /** Só o que mudou; ausente e nulo são a mesma coisa. */

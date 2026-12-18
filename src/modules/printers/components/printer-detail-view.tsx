@@ -14,7 +14,7 @@ import { parseHistoryFilter } from "../domain/timeline";
 import { getPrinterSupplies, getTonerChoices } from "../queries/catalog";
 import { getPrinterDetail, parsePrinterId, type PrinterDetail } from "../queries/detail";
 import { getPrinterHistory } from "../queries/history";
-import { getTechnicians, listMaintenances } from "../queries/maintenance";
+import { listMaintenances } from "../queries/maintenance";
 import { getPrinterTickets } from "../queries/tickets";
 import { PrinterKnowledge } from "@/modules/knowledge/components/equipment-knowledge";
 import { PrinterHistory } from "./printer-history";
@@ -59,7 +59,7 @@ export async function PrinterDetailView({ id: raw, searchParams }: { id: string;
   const installations = tab === "suprimentos" ? await getPrinterInstallations(db, printer.id) : [];
   const consumption = tab === "suprimentos" ? await getPrinterConsumption(db, printer.id, new Date()) : [];
   const tickets = tab === "chamados" ? await getPrinterTickets(db, printer.id) : [];
-  const [maintenances, technicians] = tab === "manutencoes" ? await Promise.all([listMaintenances(db, printer.id), getTechnicians(db)]) : [[], []];
+  const maintenances = tab === "manutencoes" ? await listMaintenances(db, printer.id) : [];
   const choices = allowedStatusTransitions(printer.status).filter((to) => canChangeStatus(access.viewer.role, printer.status, to));
 
   return (
@@ -133,7 +133,7 @@ export async function PrinterDetailView({ id: raw, searchParams }: { id: string;
         </>
       )}
       {tab === "chamados" && <PrinterTickets printer={printer} tickets={tickets} />}
-      {tab === "manutencoes" && <PrinterMaintenances printer={printer} maintenances={maintenances} technicians={technicians} viewerId={access.viewer.id} />}
+      {tab === "manutencoes" && <PrinterMaintenances printer={printer} maintenances={maintenances} />}
       {tab === "historico" && <PrinterHistory printerId={printer.id} filter={filter} items={history} />}
 
       <p className="text-[11px] text-faint">
@@ -168,7 +168,6 @@ function Sections({ printer: p }: { printer: PrinterDetail }) {
       <div className="space-y-4">
         <Card icon={MapPin} title="Localização">
           <Info label="Setor">{inactive(p.sector.name, p.sector.active)}</Info>
-          <Info label="Responsável pelo equipamento">{p.responsible && inactive(p.responsible.name, p.responsible.active)}</Info>
           <Info label="Localização física">{p.location}</Info>
           <Info label="Sala ou complemento">{p.room}</Info>
         </Card>

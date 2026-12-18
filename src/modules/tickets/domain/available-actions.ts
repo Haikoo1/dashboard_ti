@@ -5,17 +5,11 @@ import type { TicketStatus, UserRole } from "@/generated/prisma/enums";
 import { canReopen, canTransition, isClosed, isStaff } from "./rules";
 
 export type TicketActions = {
-  /** Atribuir ou trocar o responsável. */
-  assign: boolean;
-  /** Remover o responsável (não permitido durante o atendimento). */
-  unassign: boolean;
   /** Iniciar ou retomar o atendimento (vai para "Em andamento"). */
   start: boolean;
   /** Colocar como pendente (com motivo). */
   pending: boolean;
   conclude: boolean;
-  /** Por que concluir está indisponível (ex.: sem responsável). */
-  concludeBlocked: string | null;
   cancel: boolean;
   reopen: boolean;
   /** Por que reabrir está indisponível (ex.: prazo de 30 dias encerrado). */
@@ -26,12 +20,9 @@ export type TicketActions = {
 };
 
 const NONE: TicketActions = {
-  assign: false,
-  unassign: false,
   start: false,
   pending: false,
   conclude: false,
-  concludeBlocked: null,
   cancel: false,
   reopen: false,
   reopenBlocked: null,
@@ -41,13 +32,13 @@ const NONE: TicketActions = {
 };
 
 export function availableActions(
-  ticket: { status: TicketStatus; closedAt: Date | null; assigneeId: number | null; requesterId: number },
-  viewer: { id: number; role: UserRole } | null,
+  ticket: { status: TicketStatus; closedAt: Date | null; assigneeId: number | null },
+  viewer: { role: UserRole } | null,
   now: Date,
 ): TicketActions {
   if (!viewer) return NONE;
-  const comment = isStaff(viewer.role) || viewer.id === ticket.requesterId;
-  if (!isStaff(viewer.role)) return { ...NONE, comment };
+  if (!isStaff(viewer.role)) return NONE;
+  const comment = true;
 
   if (isClosed(ticket.status)) {
     const reopen = canReopen(ticket, now);
@@ -60,16 +51,12 @@ export function availableActions(
     };
   }
 
-  const hasAssignee = ticket.assigneeId !== null;
   return {
     ...NONE,
     comment,
-    assign: true,
-    unassign: hasAssignee && ticket.status !== "EM_ANDAMENTO",
     start: canTransition(ticket.status, "EM_ANDAMENTO"),
     pending: canTransition(ticket.status, "PENDENTE"),
-    conclude: hasAssignee,
-    concludeBlocked: hasAssignee ? null : "Defina um responsável antes de concluir.",
+    conclude: true,
     cancel: true,
     priority: true,
     edit: true,

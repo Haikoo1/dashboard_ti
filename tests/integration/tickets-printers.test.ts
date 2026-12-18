@@ -40,11 +40,11 @@ beforeEach(async () => {
   ids = { admin, tech, requester, category: category.id, priority: priority.id, a, b, inactive, fin: fin.id };
 });
 
-const open = (printerId?: number | null, actor = ids.requester) =>
+const open = (printerId?: number | null, actor = ids.tech) =>
   createTicket(
     db,
     actor,
-    { title: "Impressora falhando", description: "Páginas saem em branco desde cedo.", requesterId: ids.requester, categoryId: ids.category, priorityId: ids.priority, printerId },
+    { title: "Impressora falhando", description: "Páginas saem em branco desde cedo.", requesterName: "Ana", sectorId: ids.fin, categoryId: ids.category, priorityId: ids.priority, printerId },
     { now: T0 },
   );
 

@@ -29,6 +29,11 @@ vi.mock("@/modules/people/current-user", () => ({
   },
 }));
 
+// A senha do login (confirmação a cada revelação) é simulada: só a senha fictícia abaixo confere.
+const LOGIN_PASSWORD = "Login-Fict1cio#2026";
+vi.mock("@/modules/auth/reauth", () => ({
+  confirmLoginPassword: async (password: string) => (password === "Login-Fict1cio#2026" ? "ok" : "wrong"),
+}));
 import { db } from "@/lib/db";
 import {
   changeAccessStatusAction,
@@ -59,7 +64,7 @@ const BAIT = {
   crash: "Isca-ErroInesperado#Hk40",
 };
 /** Pedaço reconhecível de cada isca (a longa é enorme: basta o começo). */
-const NEEDLES = Object.values(BAIT).map((v) => v.slice(0, 24));
+const NEEDLES = [...Object.values(BAIT).map((v) => v.slice(0, 24)), LOGIN_PASSWORD];
 const ENCODED = NEEDLES.flatMap((n) => [Buffer.from(n).toString("base64").slice(0, 20), Buffer.from(n).toString("hex"), encodeURIComponent(n)]);
 
 const output: string[] = [];
@@ -121,14 +126,14 @@ beforeAll(async () => {
   await keepCipher();
 
   state.userId = ids.tech;
-  revealed.push(await revealSecretAction(accessId));
+  revealed.push(await revealSecretAction(accessId, LOGIN_PASSWORD));
   responses.push(await copySecretAction(accessId));
   responses.push(await setSecretAction(null, form({ id: String(accessId), secret: BAIT.denied })));
   state.userId = ids.requester;
-  responses.push(await revealSecretAction(accessId));
+  responses.push(await revealSecretAction(accessId, LOGIN_PASSWORD));
   responses.push(await saveAccessAction(null, form({ ...base, name: "Outro", secret: BAIT.denied })));
   state.userId = 0;
-  responses.push(await revealSecretAction(accessId));
+  responses.push(await revealSecretAction(accessId, LOGIN_PASSWORD));
   responses.push(await setSecretAction(null, form({ id: String(accessId), secret: BAIT.denied })));
 
   state.userId = ids.admin;
@@ -136,15 +141,15 @@ beforeAll(async () => {
   responses.push(await setSecretAction(null, form({ id: "999999", secret: BAIT.change })));
   responses.push(await setSecretAction(null, form({ id: String(accessId), secret: BAIT.change })));
   await keepCipher();
-  revealed.push(await revealSecretAction(accessId));
+  revealed.push(await revealSecretAction(accessId, LOGIN_PASSWORD));
 
   // chave errada: o cofre não abre e nada do conteúdo aparece
   vi.stubEnv("ACESSOS_CHAVE_TESTE", WRONG_KEY);
-  responses.push(await revealSecretAction(accessId));
+  responses.push(await revealSecretAction(accessId, LOGIN_PASSWORD));
   responses.push(await copySecretAction(accessId));
   // chave ausente
   vi.stubEnv("ACESSOS_CHAVE_TESTE", "");
-  responses.push(await revealSecretAction(accessId));
+  responses.push(await revealSecretAction(accessId, LOGIN_PASSWORD));
   responses.push(await setSecretAction(null, form({ id: String(accessId), secret: BAIT.denied })));
   vi.stubEnv("ACESSOS_CHAVE_TESTE", KEY);
 
@@ -152,7 +157,7 @@ beforeAll(async () => {
   state.failWith = `falha qualquer ${BAIT.crash}`;
   responses.push(await setSecretAction(null, form({ id: String(accessId), secret: BAIT.crash })));
   responses.push(await saveAccessAction(null, form({ ...base, name: "Outro", secret: BAIT.crash })));
-  responses.push(await revealSecretAction(accessId));
+  responses.push(await revealSecretAction(accessId, LOGIN_PASSWORD));
   state.failWith = null;
 
   // editar, arquivar, tentar revelar arquivado, reativar, apagar a senha
@@ -161,7 +166,7 @@ beforeAll(async () => {
     responses.push(e.message),
   );
   responses.push(await changeAccessStatusAction(null, form({ id: String(accessId), to: "ARQUIVADO", expectedUpdatedAt: (await current()).updatedAt.toISOString() })));
-  responses.push(await revealSecretAction(accessId));
+  responses.push(await revealSecretAction(accessId, LOGIN_PASSWORD));
   responses.push(await setSecretAction(null, form({ id: String(accessId), secret: BAIT.denied })));
   responses.push(await changeAccessStatusAction(null, form({ id: String(accessId), to: "ATIVO", expectedUpdatedAt: (await current()).updatedAt.toISOString() })));
 }, 60_000);

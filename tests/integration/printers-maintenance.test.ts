@@ -36,7 +36,7 @@ beforeEach(async () => {
 });
 
 const printerStatus = async () => (await db.printer.findUniqueOrThrow({ where: { id: printerId } })).status;
-const input = () => ({ printerId, type: "CORRETIVA" as const, problem: "Atolando papel", technicianId: tech });
+const input = () => ({ printerId, type: "CORRETIVA" as const, problem: "Atolando papel" });
 
 describe("openMaintenance", () => {
   it("grava a manutenção e o evento; sem marcar a caixa, o status não muda", async () => {
@@ -49,6 +49,11 @@ describe("openMaintenance", () => {
     expect(event.changes).toContainEqual({ label: "Tipo", from: null, to: "Corretiva" });
   });
 
+  it("o técnico é sempre quem registra, mesmo que outro seja enviado", async () => {
+    const m = await openMaintenance(db, tech, { ...input(), technicianId: admin } as never);
+    expect(m.technicianId).toBe(tech);
+  });
+
   it("com a caixa marcada, muda o status e registra o motivo", async () => {
     const m = await openMaintenance(db, tech, { ...input(), changeStatus: true });
     expect(await printerStatus()).toBe("MANUTENCAO");
@@ -56,9 +61,8 @@ describe("openMaintenance", () => {
     expect(event).toMatchObject({ maintenanceId: m.id, fromStatus: "ATIVA", toStatus: "MANUTENCAO", reason: "Manutenção aberta: Atolando papel" });
   });
 
-  it("recusa solicitante, técnico inválido, problema vazio e impressora inativa, sem gravar nada", async () => {
+  it("recusa solicitante, problema vazio e impressora inativa, sem gravar nada", async () => {
     await expect(openMaintenance(db, requester, input())).rejects.toMatchObject({ code: "SEM_PERMISSAO" });
-    await expect(openMaintenance(db, tech, { ...input(), technicianId: requester })).rejects.toMatchObject({ field: "technicianId" });
     await expect(openMaintenance(db, tech, { ...input(), problem: "  " })).rejects.toMatchObject({ field: "problem" });
     await changePrinterStatus(db, admin, { id: printerId, to: "INATIVA", reason: "Baixa" });
     await expect(openMaintenance(db, tech, input())).rejects.toMatchObject({ code: "TRANSICAO_INVALIDA" });
@@ -69,16 +73,15 @@ describe("openMaintenance", () => {
 describe("updateMaintenance", () => {
   it("registra antes e depois; sem mudança e voltar para aberta são recusados", async () => {
     const m = await openMaintenance(db, tech, input());
-    const base = { id: m.id, type: "CORRETIVA" as const, problem: "Atolando papel", technicianId: tech };
+    const base = { id: m.id, type: "CORRETIVA" as const, problem: "Atolando papel" };
     await expect(updateMaintenance(db, tech, { ...base, status: "ABERTA" })).rejects.toMatchObject({ code: "SEM_ALTERACAO" });
-    const updated = await updateMaintenance(db, tech, { ...base, status: "EM_ANDAMENTO", diagnosis: "Rolete gasto", technicianId: admin });
+    const updated = await updateMaintenance(db, tech, { ...base, status: "EM_ANDAMENTO", diagnosis: "Rolete gasto" });
     const [event] = await getPrinterHistory(db, printerId, "manutencoes");
     // O banco não preserva a ordem das chaves.
-    expect(event.changes).toHaveLength(3);
+    expect(event.changes).toHaveLength(2);
     expect(event.changes).toEqual(
       expect.arrayContaining([
         { label: "Situação", from: "Aberta", to: "Em andamento" },
-        { label: "Técnico", from: "Bruno", to: "Ana" },
         { label: "Diagnóstico", from: null, to: "Rolete gasto" },
       ]),
     );
@@ -116,13 +119,12 @@ describe("encerramento", () => {
 });
 
 describe("consulta e integridade", () => {
-  it("lista as abertas primeiro, com o nome do técnico", async () => {
+  it("lista as abertas primeiro", async () => {
     const old = await openMaintenance(db, tech, input(), { now: new Date("2026-01-10T12:00:00Z") });
     const closed = await openMaintenance(db, tech, input(), { now: new Date("2026-02-10T12:00:00Z") });
     await concludeMaintenance(db, tech, { id: closed.id, solution: "Ok" });
     const list = await listMaintenances(db, printerId);
     expect(list.map((m) => m.id)).toEqual([old.id, closed.id]);
-    expect(list[0].technician.name).toBe("Bruno");
   });
 
   it("o histórico reconstruído confere; alteração por fora é apontada", async () => {

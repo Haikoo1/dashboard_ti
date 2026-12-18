@@ -1,28 +1,18 @@
-// Busca o usuário atual e a lista de usuários ativos para o seletor da barra superior.
+// Busca o dono do sistema para o menu da conta, na barra superior.
 import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
-import { db } from "@/lib/db";
-import { loginConfig } from "@/modules/auth/domain/login";
 import { getCurrentUser } from "../current-user";
-import { listActiveUsers } from "../queries";
-import { Avatar, UserSwitcher } from "./user-switcher";
+import { AccountMenu, Avatar } from "./account-menu";
 
 export async function CurrentUserMenu() {
-  await connection(); // sem isto o build consultaria a lista de usuários
-  const data = await Promise.all([getCurrentUser(), listActiveUsers(db)]).catch((e: unknown) => {
+  await connection(); // sem isto o build consultaria o banco
+  const current = await getCurrentUser().catch((e: unknown) => {
     unstable_rethrow(e); // o redirecionamento para o login não é "banco desligado"
-    return null;
+    return undefined;
   });
   // Banco desligado: a página mostra a orientação; aqui só um marcador neutro.
-  if (!data) return <Avatar name={null} />;
-  const [current, users] = data;
-  return (
-    <UserSwitcher
-      current={current && { id: current.id, name: current.name, role: current.role }}
-      users={users}
-      canLogout={loginConfig().state === "on"}
-    />
-  );
+  if (current === undefined) return <Avatar name={null} />;
+  return <AccountMenu name={current?.name ?? null} />;
 }
 
 export function CurrentUserMenuFallback() {

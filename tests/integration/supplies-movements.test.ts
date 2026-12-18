@@ -160,7 +160,7 @@ describe("histórico", () => {
   }
   const list = async (query: Record<string, string>) => (await listMovements(db, parseMovementFilters(query))).items.map((m) => `${m.supply.code} ${m.type} ${m.quantity}`);
 
-  it("ordena e filtra por modelo, tipo, período, responsável e pesquisa", async () => {
+  it("ordena e filtra por modelo, tipo, período e pesquisa", async () => {
     const { other } = await scenario();
     const all = ["B2 ENTRADA_COMPRA 9", "A1 SAIDA_OUTRA 1", "A1 ENTRADA_COMPRA 5"];
     expect(await list({})).toEqual(all);
@@ -169,7 +169,6 @@ describe("histórico", () => {
     expect(await list({ suprimento: String(other) })).toEqual([all[0]]);
     expect(await list({ tipo: "SAIDA_OUTRA" })).toEqual([all[1]]);
     expect(await list({ de: "2026-03-05", ate: "2026-03-05" })).toEqual([all[1]]);
-    expect(await list({ responsavel: String(ids.admin) })).toEqual([all[1]]);
     expect(await list({ q: "externo" })).toEqual([all[1]]);
     expect(await list({ q: "nf 100" })).toEqual([all[2]]);
     expect(await list({ pr: "PR-2026-0001" })).toEqual([]);

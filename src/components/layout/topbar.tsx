@@ -14,12 +14,12 @@ type TopbarProps = {
   banner: ReactNode;
   /** Sino de notificações (a contagem vem do servidor). */
   notifications: ReactNode;
-  /** Seletor do usuário atual (renderizado no servidor). */
+  /** Menu da conta (renderizado no servidor). */
   profile: ReactNode;
 };
 
 /**
- * Barra superior: título da página, data, pesquisa, notificações e usuário atual.
+ * Barra superior: título da página, data, pesquisa, notificações e conta.
  * A pesquisa ainda é apenas estrutura visual; fica identificada como
  * indisponível e não exibe dados inventados.
  */
@@ -70,7 +70,7 @@ export function Topbar({ onOpenMenu, menuOpen, date, banner, notifications, prof
 
           <span aria-hidden className="mx-1 hidden h-6 w-px bg-border sm:block" />
 
-          {/* Usuário atual (sem login: identifica, não autentica) */}
+          {/* Conta do dono */}
           {profile}
         </div>
       </div>
