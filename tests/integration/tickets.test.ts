@@ -141,7 +141,7 @@ describe("abertura de PR", () => {
       closedAt: null,
       openedAt: T0,
       responseDueAt: at(2),
-      dueAt: at(8),
+      dueAt: at(24), // 8h de expediente: terça até as 15h e quarta às 8h
     });
     const ev = await events(t.id);
     expect(ev).toHaveLength(1);
@@ -257,7 +257,7 @@ describe("reabertura", () => {
       status: "EM_ANDAMENTO",
       closedAt: null,
       assigneeId: ids.tech,
-      dueAt: at(8),
+      dueAt: at(24),
     });
     expect((await events(t.id)).at(-1)).toMatchObject({ fromStatus: "CONCLUIDO", toStatus: "EM_ANDAMENTO", detail: "Problema voltou" });
   });
@@ -299,7 +299,7 @@ describe("responsável", () => {
 
 describe("prioridade", () => {
   it("mais urgente: prazos encurtam a partir da mudança, com prazos registrados no evento", async () => {
-    const t = await open({ priorityId: ids.baixa }); // resposta +8h, resolução +72h
+    const t = await open({ priorityId: ids.baixa }); // resposta qua 8h (at 24), resolução seg 23/03 8h (at 312)
     await changeTicketPriority(db, ids.tech, { ticketId: t.id, priorityId: ids.critica }, { now: at(2) });
     expect(await db.ticket.findUniqueOrThrow({ where: { id: t.id } })).toMatchObject({
       priorityId: ids.critica,
@@ -311,9 +311,9 @@ describe("prioridade", () => {
       type: "PRIORIDADE_ALTERADA",
       fromPriorityId: ids.baixa,
       toPriorityId: ids.critica,
-      fromDueAt: at(72),
+      fromDueAt: at(312),
       toDueAt: at(6),
-      fromResponseDueAt: at(8),
+      fromResponseDueAt: at(24),
       toResponseDueAt: at(3),
     });
   });
@@ -321,7 +321,7 @@ describe("prioridade", () => {
   it("menos urgente: abertura + novo SLA; prazo de resposta já cumprido não muda", async () => {
     const t = await open({ priorityId: ids.critica, assigneeId: ids.tech }, ids.tech); // respondido na abertura
     await changeTicketPriority(db, ids.tech, { ticketId: t.id, priorityId: ids.baixa }, { now: at(3) });
-    expect(await db.ticket.findUniqueOrThrow({ where: { id: t.id } })).toMatchObject({ responseDueAt: at(1), dueAt: at(72) });
+    expect(await db.ticket.findUniqueOrThrow({ where: { id: t.id } })).toMatchObject({ responseDueAt: at(1), dueAt: at(312) });
     await expectError(changeTicketPriority(db, ids.tech, { ticketId: t.id, priorityId: ids.baixa }), "SEM_ALTERACAO");
   });
 });
@@ -542,13 +542,13 @@ describe("detalhes do PR", () => {
   it("encerrado: tempo até o encerramento e solução; comentários internos só para a equipe", async () => {
     const t = await open();
     await assignTicket(db, ids.tech, { ticketId: t.id, assigneeId: ids.tech }, { now: at(1) });
-    await concludeTicket(db, ids.tech, { ticketId: t.id, solution: "Fonte trocada", notes: "Garantia" }, { now: at(10) });
-    const comment = await db.ticketComment.create({ data: { ticketId: t.id, authorId: ids.tech, body: "Nota interna", visibility: "INTERNO", createdAt: at(11) } });
-    await db.ticketEvent.create({ data: { ticketId: t.id, actorId: ids.tech, type: "COMENTARIO", commentId: comment.id, createdAt: at(11) } });
+    await concludeTicket(db, ids.tech, { ticketId: t.id, solution: "Fonte trocada", notes: "Garantia" }, { now: at(30) });
+    const comment = await db.ticketComment.create({ data: { ticketId: t.id, authorId: ids.tech, body: "Nota interna", visibility: "INTERNO", createdAt: at(31) } });
+    await db.ticketEvent.create({ data: { ticketId: t.id, actorId: ids.tech, type: "COMENTARIO", commentId: comment.id, createdAt: at(31) } });
 
     const staff = (await getTicketDetail(db, t.number, at(50), { role: "TECNICO" }))!;
     expect(staff).toMatchObject({
-      elapsedMinutes: 600,
+      elapsedMinutes: 1800,
       resolutionSla: { kind: "concluido_com_atraso" },
       statusNote: { status: "CONCLUIDO", detail: "Fonte trocada", notes: "Garantia" },
     });

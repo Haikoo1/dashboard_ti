@@ -6,7 +6,7 @@
 // Função pura e somente leitura: devolve a lista de problemas encontrados
 // (vazia = histórico íntegro). Usada nos testes e no script "npm run db:check".
 import type { TicketEventType, TicketStatus } from "@/generated/prisma/enums";
-import { deadlinesAtOpening, deadlinesOnPriorityChange, type SlaPolicy } from "./sla";
+import { calendarDeadlinesAtOpening, deadlinesAtOpening, deadlinesOnPriorityChange, type SlaPolicy } from "./sla";
 
 export type HistoryTicket = {
   number: string;
@@ -88,9 +88,13 @@ export function checkTicketHistory(
   const initialSla = priorities.get(state.priorityId);
   if (!initialSla) fail(`prioridade inicial ${state.priorityId} não encontrada`);
   else {
+    // Vale a regra de expediente ou a antiga (tempo corrido), de antes da regra de expediente.
     const expected = deadlinesAtOpening(ticket.openedAt, initialSla);
-    if (t(expected.dueAt) !== t(state.dueAt)) fail(`prazo de resolução da abertura ${fmt(state.dueAt)} ≠ abertura + SLA (${fmt(expected.dueAt)})`);
-    if (t(expected.responseDueAt) !== t(state.responseDueAt)) {
+    const legacy = calendarDeadlinesAtOpening(ticket.openedAt, initialSla);
+    if (t(state.dueAt) !== t(expected.dueAt) && t(state.dueAt) !== t(legacy.dueAt)) {
+      fail(`prazo de resolução da abertura ${fmt(state.dueAt)} ≠ abertura + SLA (${fmt(expected.dueAt)})`);
+    }
+    if (t(state.responseDueAt) !== t(expected.responseDueAt) && t(state.responseDueAt) !== t(legacy.responseDueAt)) {
       fail(`prazo de resposta da abertura ${fmt(state.responseDueAt)} ≠ abertura + SLA (${fmt(expected.responseDueAt)})`);
     }
   }
@@ -144,11 +148,16 @@ export function checkTicketHistory(
         const from = priorities.get(state.priorityId);
         const to = e.toPriorityId === null ? undefined : priorities.get(e.toPriorityId);
         if (from && to) {
-          const next = deadlinesOnPriorityChange({ openedAt: ticket.openedAt, dueAt: state.dueAt, responseDueAt: state.responseDueAt }, from, to, e.createdAt);
+          const base = { openedAt: ticket.openedAt, dueAt: state.dueAt, responseDueAt: state.responseDueAt };
+          const next = deadlinesOnPriorityChange(base, from, to, e.createdAt);
+          const old = deadlinesOnPriorityChange(base, from, to, e.createdAt, calendarDeadlinesAtOpening);
           // Primeira resposta já registrada antes desta mudança: o prazo dela não muda.
           const response = hadFirstResponse ? state.responseDueAt : next.responseDueAt;
-          if (t(e.toDueAt) !== t(next.dueAt)) fail(`${where}: novo prazo ${fmt(e.toDueAt)} ≠ regra de SLA (${fmt(next.dueAt)})`);
-          if (t(e.toResponseDueAt) !== t(response)) {
+          const oldResponse = hadFirstResponse ? state.responseDueAt : old.responseDueAt;
+          if (t(e.toDueAt) !== t(next.dueAt) && t(e.toDueAt) !== t(old.dueAt)) {
+            fail(`${where}: novo prazo ${fmt(e.toDueAt)} ≠ regra de SLA (${fmt(next.dueAt)})`);
+          }
+          if (t(e.toResponseDueAt) !== t(response) && t(e.toResponseDueAt) !== t(oldResponse)) {
             fail(`${where}: novo prazo de resposta ${fmt(e.toResponseDueAt)} ≠ regra de SLA (${fmt(response)})`);
           }
         } else fail(`${where}: prioridade não encontrada`);
@@ -195,8 +204,16 @@ export function checkTicketHistory(
   compare("impressora", state.printerId, ticket.printerId ?? null);
   compare("título", state.title, ticket.title);
   compare("descrição", state.description === ticket.description, true);
-  compare("prazo de resolução", fmt(state.dueAt), fmt(ticket.dueAt));
-  compare("prazo de resposta", fmt(state.responseDueAt), fmt(ticket.responseDueAt));
+  // Prazo refeito pela regra de expediente depois do fato (script "npm run prazos:recalcular"): o gravado
+  // pode ser o do expediente (abertura + SLA da prioridade atual) em vez do que os eventos dão.
+  const finalSla = priorities.get(state.priorityId);
+  const recalculated = finalSla ? deadlinesAtOpening(ticket.openedAt, finalSla) : null;
+  const sameOrRecalculated = (rebuilt: Date | null, stored: Date, rule: Date | undefined) =>
+    t(rebuilt) === t(stored) || (rule !== undefined && t(stored) === t(rule) && t(stored)! > (t(rebuilt) ?? 0));
+  if (!sameOrRecalculated(state.dueAt, ticket.dueAt, recalculated?.dueAt)) compare("prazo de resolução", fmt(state.dueAt), fmt(ticket.dueAt));
+  if (!sameOrRecalculated(state.responseDueAt, ticket.responseDueAt, recalculated?.responseDueAt)) {
+    compare("prazo de resposta", fmt(state.responseDueAt), fmt(ticket.responseDueAt));
+  }
   compare("primeira resposta", fmt(state.firstResponseAt), fmt(ticket.firstResponseAt));
   compare("encerramento", fmt(state.closedAt), fmt(ticket.closedAt));
   return problems;

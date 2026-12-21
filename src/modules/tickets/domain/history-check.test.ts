@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkTicketHistory, type HistoryEvent, type HistoryTicket } from "./history-check";
+import { deadlinesAtOpening } from "./sla";
 
 const H = 60 * 60_000;
 const T0 = new Date("2026-03-10T12:00:00Z");
@@ -130,5 +131,66 @@ describe("checkTicketHistory", () => {
     const v = valid();
     v.events[3] = { ...v.events[3], fromDueAt: at(20) };
     expect(check(v)).toContainEqual(expect.stringContaining("abertura + SLA"));
+  });
+
+  it("aceita prazo de abertura pela regra de expediente (PR novo)", () => {
+    const media = PRIORITIES.get(3)!;
+    const { responseDueAt, dueAt } = deadlinesAtOpening(T0, media);
+    const ticket: HistoryTicket = {
+      number: "PR-2026-0002",
+      status: "ABERTO",
+      title: "T",
+      description: "D",
+      categoryId: 1,
+      priorityId: 3,
+      requesterId: REQUESTER,
+      assigneeId: null,
+      openedAt: T0,
+      firstResponseAt: null,
+      responseDueAt,
+      dueAt,
+      closedAt: null,
+    };
+    expect(checkTicketHistory(ticket, [ev({ type: "CRIADO", toStatus: "ABERTO" })], PRIORITIES)).toEqual([]);
+  });
+
+  it("aceita PR antigo cujo prazo foi refeito pela regra de expediente, e recusa prazo qualquer", () => {
+    const events = [
+      ev({ type: "CRIADO", toStatus: "ABERTO" }),
+      // Crítica → Média com a regra antiga (tempo corrido): abertura + 24h.
+      ev({
+        type: "PRIORIDADE_ALTERADA",
+        actorId: TECH,
+        createdAt: at(1),
+        fromPriorityId: 1,
+        toPriorityId: 3,
+        fromDueAt: at(4),
+        toDueAt: at(24),
+        fromResponseDueAt: at(1),
+        toResponseDueAt: at(4),
+      }),
+    ];
+    const media = PRIORITIES.get(3)!;
+    const recalculated = deadlinesAtOpening(T0, media);
+    const ticket: HistoryTicket = {
+      number: "PR-2026-0003",
+      status: "ABERTO",
+      title: "T",
+      description: "D",
+      categoryId: 1,
+      priorityId: 3,
+      requesterId: REQUESTER,
+      assigneeId: null,
+      openedAt: T0,
+      firstResponseAt: at(1),
+      responseDueAt: recalculated.responseDueAt,
+      dueAt: recalculated.dueAt,
+      closedAt: null,
+    };
+    expect(recalculated.dueAt.getTime()).toBeGreaterThan(at(24).getTime());
+    expect(checkTicketHistory(ticket, events, PRIORITIES)).toEqual([]);
+    expect(checkTicketHistory({ ...ticket, dueAt: new Date(recalculated.dueAt.getTime() + H) }, events, PRIORITIES)).toContainEqual(
+      expect.stringContaining("prazo de resolução"),
+    );
   });
 });

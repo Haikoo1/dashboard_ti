@@ -248,7 +248,7 @@ function DeadlinePreview({ priority }: { priority: NewTicketOptions["priorities"
       />
       <p className="flex items-center gap-1.5 text-[11px] text-faint sm:col-span-3">
         <Info className="size-3.5 shrink-0" aria-hidden />
-        Prazos em tempo corrido, conforme o SLA da prioridade. Os valores definitivos são calculados no momento em que o PR é salvo.
+        Prazos contados só no expediente (segunda a sexta, das 7h às 15h), conforme o SLA da prioridade. Os valores definitivos são calculados no momento em que o PR é salvo.
       </p>
     </div>
   );

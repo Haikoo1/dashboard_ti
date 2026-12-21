@@ -133,7 +133,7 @@ model User {
   @@map("usuarios")
 }
 
-/// Prioridade e seus prazos (SLA), em minutos corridos.
+/// Prioridade e seus prazos (SLA), em minutos de expediente (seg–sex, 7h–15h).
 model Priority {
   id                   Int      @id @default(autoincrement())
   name                 String   @unique @map("nome") @db.VarChar(50)

@@ -33,21 +33,37 @@ describe("número do PR", () => {
 });
 
 describe("prazos (SLA)", () => {
-  it("na abertura: abertura + SLA da prioridade", () => {
-    expect(deadlinesAtOpening(T0, ALTA)).toEqual({ responseDueAt: at(2), dueAt: at(8) });
+  // T0 = terça 10/03/2026, 8h em Cuiabá. Expediente: seg–sex, 7h–15h.
+  const utc = (iso: string) => new Date(iso);
+
+  it("na abertura: abertura + SLA da prioridade, só dentro do expediente", () => {
+    // Alta: resposta 2h (10h) e resolução 8h (7h até as 15h + 1h na quarta às 8h).
+    expect(deadlinesAtOpening(T0, ALTA)).toEqual({ responseDueAt: utc("2026-03-10T14:00:00Z"), dueAt: utc("2026-03-11T12:00:00Z") });
+  });
+
+  it("aberto na sexta à tarde, o prazo passa por cima do fim de semana", () => {
+    const friday = new Date("2026-12-18T18:00:00Z"); // sexta 14h em Cuiabá
+    expect(deadlinesAtOpening(friday, ALTA).responseDueAt).toEqual(utc("2026-12-21T12:00:00Z")); // segunda 8h
   });
 
   it("ficando mais urgente: o menor entre o prazo atual e agora + novo SLA", () => {
-    const ticket = { openedAt: T0, ...deadlinesAtOpening(T0, BAIXA) }; // resp +8h, resolução +72h
-    // Muda para Crítica 2h depois: resposta = min(+8h, +2h+1h) = +3h; resolução = min(+72h, +2h+4h) = +6h
-    expect(deadlinesOnPriorityChange(ticket, BAIXA, CRITICA, at(2))).toEqual({ responseDueAt: at(3), dueAt: at(6) });
-    // Muda para Crítica 70h depois: o prazo atual (+72h) já é menor que +74h; nunca estende
-    expect(deadlinesOnPriorityChange(ticket, BAIXA, CRITICA, at(70)).dueAt).toEqual(at(72));
+    const ticket = { openedAt: T0, ...deadlinesAtOpening(T0, BAIXA) }; // resposta qua 8h, resolução seg 23/03 8h
+    // Crítica 2h depois (10h): resposta = min(qua 8h, 10h+1h) = 11h; resolução = min(23/03, 10h+4h) = 14h
+    expect(deadlinesOnPriorityChange(ticket, BAIXA, CRITICA, at(2))).toEqual({
+      responseDueAt: utc("2026-03-10T15:00:00Z"),
+      dueAt: utc("2026-03-10T18:00:00Z"),
+    });
+    // Crítica quando o prazo atual (seg 23/03 8h) já vem antes de agora + 4h: nunca estende
+    const late = utc("2026-03-23T10:00:00Z");
+    expect(deadlinesOnPriorityChange(ticket, BAIXA, CRITICA, late).dueAt).toEqual(utc("2026-03-23T12:00:00Z"));
   });
 
   it("ficando menos urgente: abertura + novo SLA (o tempo gasto continua contando)", () => {
     const ticket = { openedAt: T0, ...deadlinesAtOpening(T0, CRITICA) };
-    expect(deadlinesOnPriorityChange(ticket, CRITICA, BAIXA, at(30))).toEqual({ responseDueAt: at(8), dueAt: at(72) });
+    expect(deadlinesOnPriorityChange(ticket, CRITICA, BAIXA, at(30))).toEqual({
+      responseDueAt: utc("2026-03-11T12:00:00Z"),
+      dueAt: utc("2026-03-23T12:00:00Z"),
+    });
   });
 
   it("atrasado só vale para PRs em atendimento", () => {

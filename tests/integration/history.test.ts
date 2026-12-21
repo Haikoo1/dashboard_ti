@@ -1,5 +1,6 @@
 // Testes do módulo Histórico contra o banco de TESTES (gestao_ti_test).
 // Os PRs são criados pelo service real, como acontece no sistema.
+import { addBusinessMinutes } from "@/lib/business-hours";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { HISTORY_DEFAULT_DIRECTION, parseHistoryFilters, type HistoryFilters } from "@/modules/history/domain/filters";
@@ -199,7 +200,7 @@ describe("detalhe histórico", () => {
     const h = (await getTicketHistory(db, t.aberto.number, at(81), { role: "ADMIN" }))!;
     const event = await db.ticketEvent.findFirstOrThrow({ where: { ticketId: t.aberto.id, type: "PRIORIDADE_ALTERADA" } });
     expect(h.priorities.original.name).toBe("Baixa");
-    expect(h.priorities.originalDueAt).toEqual(new Date(at(72).getTime() + 4320 * 60_000));
+    expect(h.priorities.originalDueAt).toEqual(addBusinessMinutes(at(72), 4320));
     expect(h.priorities.changes).toEqual([
       expect.objectContaining({ direction: "mais_urgente", reason: "Diretoria aguardando", fromDueAt: event.fromDueAt, toDueAt: event.toDueAt }),
     ]);

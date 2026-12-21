@@ -8,7 +8,7 @@ import { createPrismaClient } from "../src/lib/db";
 
 const HOUR = 60;
 
-/** SLA em minutos corridos. resposta = até a primeira ação de um técnico. */
+/** SLA em minutos de expediente (seg–sex, 7h–15h). resposta = até a primeira ação de um técnico. */
 export const PRIORITIES = [
   { level: 1, name: "Crítica", color: "#EF4444", responseSlaMinutes: 1 * HOUR, resolutionSlaMinutes: 4 * HOUR },
   { level: 2, name: "Alta", color: "#F97316", responseSlaMinutes: 2 * HOUR, resolutionSlaMinutes: 8 * HOUR },

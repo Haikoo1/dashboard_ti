@@ -19,6 +19,7 @@
     "db:seed": "prisma db seed",
     "db:demo": "node scripts/demo-db.mjs",
     "db:check": "tsx scripts/check-db.ts",
+    "prazos:recalcular": "tsx scripts/recalcular-prazos.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },

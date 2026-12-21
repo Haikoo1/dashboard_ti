@@ -301,6 +301,10 @@ Cada chamado recebe um número no formato `PR-AAAA-NNNN`, que recomeça a cada a
   encerram o chamado, que a partir daí aceita só comentários.
 - **Responsável:** sempre você. Ao iniciar, pausar ou concluir um chamado, ele passa a ser seu.
 - **Solicitante:** o nome digitado na abertura. Ele não tem conta.
+- **Expediente:** os prazos andam só de segunda a sexta, das 7h às 15h (horário de Cuiabá). Sábado, domingo e feriados nacionais
+  (inclui Sexta-feira Santa) não contam; chamado aberto fora do expediente começa a contar na próxima abertura. As horas da
+  prioridade são horas de expediente: 24h = 3 dias úteis. Feriado local entra em `EXTRA_NON_WORKING_DATES` (`src/lib/business-hours.ts`).
+  Para refazer os prazos dos chamados em atendimento: `npm run prazos:recalcular` (simula) e `-- --aplicar` (grava).
 - **Prazos:** contam da abertura, conforme a prioridade. Se a prioridade ficar mais urgente, o prazo
   nunca aumenta. Se ficar menos urgente, vale abertura mais o novo prazo. A primeira resposta já dada não muda.
 - **Próximo do vencimento:** resta 25% ou menos do prazo.

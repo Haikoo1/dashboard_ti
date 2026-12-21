@@ -1,9 +1,10 @@
 // Prazos (SLA) de um PR: cálculo na abertura, recálculo quando a prioridade
 // muda e situação atual (no prazo, próximo do vencimento, atrasado).
 //
-// Os prazos são em tempo corrido, como no Dashboard. Quando existir o
-// calendário de expediente, o cálculo de prazo passará a usar o tempo útil
-// a partir deste módulo, sem mudar as telas.
+// Os prazos andam só no expediente: segunda a sexta, das 7h às 15h, sem feriados nacionais
+// (lib/business-hours.ts). O SLA da prioridade (em minutos) é de tempo de expediente: 24h = 3 dias úteis.
+// Os tempos mostrados nas telas (restante, atraso) seguem em tempo corrido.
+import { addBusinessMinutes } from "@/lib/business-hours";
 import { isActiveStatus, type TicketStatus } from "../status";
 
 const MINUTE = 60_000;
@@ -12,8 +13,19 @@ export type SlaPolicy = { responseSlaMinutes: number; resolutionSlaMinutes: numb
 
 export type Deadlines = { responseDueAt: Date; dueAt: Date };
 
-/** Prazos na abertura: abertura + SLA de resposta / de resolução da prioridade. */
+/** Prazos na abertura: abertura + SLA de resposta / de resolução da prioridade, só em horário de expediente. */
 export function deadlinesAtOpening(openedAt: Date, priority: SlaPolicy): Deadlines {
+  return {
+    responseDueAt: addBusinessMinutes(openedAt, priority.responseSlaMinutes),
+    dueAt: addBusinessMinutes(openedAt, priority.resolutionSlaMinutes),
+  };
+}
+
+/**
+ * Regra antiga, em tempo corrido (relógio direto, com noites e fins de semana). Só serve para o
+ * conferidor de histórico reconhecer PRs abertos antes da regra de expediente.
+ */
+export function calendarDeadlinesAtOpening(openedAt: Date, priority: SlaPolicy): Deadlines {
   return {
     responseDueAt: new Date(openedAt.getTime() + priority.responseSlaMinutes * MINUTE),
     dueAt: new Date(openedAt.getTime() + priority.resolutionSlaMinutes * MINUTE),
@@ -26,21 +38,23 @@ export function deadlinesAtOpening(openedAt: Date, priority: SlaPolicy): Deadlin
  * - Menos urgente: "abertura + novo SLA", como se o PR tivesse sido classificado
  *   assim desde o início (o tempo já gasto continua contando).
  * Nível menor = mais urgente (1 = Crítica).
+ * "opening" troca a regra de contagem (só o conferidor de histórico usa, para PRs antigos).
  */
 export function deadlinesOnPriorityChange(
   ticket: { openedAt: Date } & Deadlines,
   from: SlaPolicy,
   to: SlaPolicy,
   at: Date,
+  opening: (openedAt: Date, priority: SlaPolicy) => Deadlines = deadlinesAtOpening,
 ): Deadlines {
   if (to.level < from.level) {
-    const fresh = deadlinesAtOpening(at, to);
+    const fresh = opening(at, to);
     return {
       responseDueAt: minDate(ticket.responseDueAt, fresh.responseDueAt),
       dueAt: minDate(ticket.dueAt, fresh.dueAt),
     };
   }
-  return deadlinesAtOpening(ticket.openedAt, to);
+  return opening(ticket.openedAt, to);
 }
 
 function minDate(a: Date, b: Date): Date {
