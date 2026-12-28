@@ -50,7 +50,7 @@ export const TV_SCREENS = [
   { id: "qualidade", label: "Qualidade" },
   { id: "originacao", label: "Originação" },
   { id: "recebimentos", label: "Recebimentos" },
-  { id: "novo_bi", label: "Novo BI" },
+  { id: "novo_bi", label: "Expedição" },
   { id: "rankings", label: "Rankings" },
 ] as const;
 
@@ -59,8 +59,8 @@ export type ScreenId = (typeof TV_SCREENS)[number]["id"];
 /** Da esquerda para a direita, como as TVs ficam na parede. */
 const TV_DEFS = [
   { id: "tv1", title: "TV 1 (Esquerda)", subtitle: "Produção / Qualidade / Rankings" },
-  { id: "tv3", title: "TV 3 (Centro)", subtitle: "Qualidade / Recebimentos / Novo BI" },
-  { id: "tv2", title: "TV 2 (Direita)", subtitle: "Originação / Recebimentos / Novo BI" },
+  { id: "tv3", title: "TV 3 (Centro)", subtitle: "Qualidade / Recebimentos / Expedição" },
+  { id: "tv2", title: "TV 2 (Direita)", subtitle: "Originação / Recebimentos / Expedição" },
 ] as const satisfies readonly { id: TvId; title: string; subtitle: string }[];
 
 export type TvDef = (typeof TV_DEFS)[number];

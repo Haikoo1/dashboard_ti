@@ -75,7 +75,7 @@ describe("comandos enviados às TVs", () => {
 
   it("as cinco telas do Index estão disponíveis, na ordem do Remote original", () => {
     expect(TV_SCREENS.map((s) => s.id)).toEqual(["producao", "qualidade", "originacao", "recebimentos", "novo_bi", "rankings"]);
-    expect(TV_SCREENS.map((s) => s.label)).toEqual(["Produção", "Qualidade", "Originação", "Recebimentos", "Novo BI", "Rankings"]);
+    expect(TV_SCREENS.map((s) => s.label)).toEqual(["Produção", "Qualidade", "Originação", "Recebimentos", "Expedição", "Rankings"]);
   });
 
   it("o intervalo vai sempre para todas as TVs, inteiro e dentro de 10 a 600 s", () => {
@@ -179,7 +179,7 @@ describe("status recebido das TVs", () => {
   });
 
   it("nome da tela: conhecido, desconhecido ou vazio", () => {
-    expect(screenLabel("novo_bi")).toBe("Novo BI");
+    expect(screenLabel("novo_bi")).toBe("Expedição");
     expect(screenLabel("producao")).toBe("Produção");
     expect(screenLabel("tela_nova")).toBe("tela_nova");
     expect(screenLabel("")).toBe("---");
@@ -214,8 +214,8 @@ describe("textos e preferências do controle", () => {
     expect(visibleTvs(true).map((t) => t.title)).toEqual(["TV 1 (Esquerda)", "TV 3 (Centro)", "TV 2 (Direita)"]);
     expect(visibleTvs(true).map((t) => t.subtitle)).toEqual([
       "Produção / Qualidade / Rankings",
-      "Qualidade / Recebimentos / Novo BI",
-      "Originação / Recebimentos / Novo BI",
+      "Qualidade / Recebimentos / Expedição",
+      "Originação / Recebimentos / Expedição",
     ]);
   });
 
