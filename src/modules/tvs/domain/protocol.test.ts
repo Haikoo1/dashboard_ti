@@ -65,6 +65,7 @@ describe("comandos enviados às TVs", () => {
   });
 
   it("switchCommand monta a troca de tela e recusa TV ou tela que o Index não conhece", () => {
+    expect(switchCommand("tv1", "rankings")).toEqual({ tv: "tv1", action: "switch", screen: "rankings" });
     expect(switchCommand("tv3", "novo_bi")).toEqual({ tv: "tv3", action: "switch", screen: "novo_bi" });
     expect(() => switchCommand("tv9" as never, "producao")).toThrow();
     expect(() => switchCommand("tv1", "outra" as never)).toThrow();
@@ -73,8 +74,8 @@ describe("comandos enviados às TVs", () => {
   });
 
   it("as cinco telas do Index estão disponíveis, na ordem do Remote original", () => {
-    expect(TV_SCREENS.map((s) => s.id)).toEqual(["producao", "qualidade", "originacao", "recebimentos", "novo_bi"]);
-    expect(TV_SCREENS.map((s) => s.label)).toEqual(["Produção", "Qualidade", "Originação", "Recebimentos", "Novo BI"]);
+    expect(TV_SCREENS.map((s) => s.id)).toEqual(["producao", "qualidade", "originacao", "recebimentos", "novo_bi", "rankings"]);
+    expect(TV_SCREENS.map((s) => s.label)).toEqual(["Produção", "Qualidade", "Originação", "Recebimentos", "Novo BI", "Rankings"]);
   });
 
   it("o intervalo vai sempre para todas as TVs, inteiro e dentro de 10 a 600 s", () => {
@@ -212,7 +213,7 @@ describe("textos e preferências do controle", () => {
     expect(visibleTvs(false).map((t) => t.id)).toEqual(["tv1", "tv2"]);
     expect(visibleTvs(true).map((t) => t.title)).toEqual(["TV 1 (Esquerda)", "TV 3 (Centro)", "TV 2 (Direita)"]);
     expect(visibleTvs(true).map((t) => t.subtitle)).toEqual([
-      "Produção / Qualidade",
+      "Produção / Qualidade / Rankings",
       "Qualidade / Recebimentos / Novo BI",
       "Originação / Recebimentos / Novo BI",
     ]);

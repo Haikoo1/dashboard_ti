@@ -9,6 +9,7 @@ import {
   Play,
   RotateCw,
   Target,
+  Trophy,
   Wheat,
   type LucideIcon,
 } from "lucide-react";
@@ -44,6 +45,7 @@ const SCREEN_ICONS: Record<ScreenId, LucideIcon> = {
   originacao: Wheat,
   recebimentos: Archive,
   novo_bi: ChartColumn,
+  rankings: Trophy,
 };
 
 const CONNECTION: Record<ConnectionState, { label: string; tone: string }> = {

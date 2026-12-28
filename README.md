@@ -496,7 +496,7 @@ arquivo de exibição (`index.html` do projeto de exibição), que é separado e
 abra-o em cada TV com o modo dela (`?mode=tv1_2tvs`, `?mode=tv2_2tvs` ou, com três TVs, `?mode=tv3`; há
 também `tv1` e `tv2` para uma tela fixa).
 
-- Em cada cartão: a tela no ar, o tempo até a próxima troca, os botões das cinco telas, **Pausar**,
+- Em cada cartão: a tela no ar, o tempo até a próxima troca, os botões das seis telas (com Rankings), **Pausar**,
   **Retomar** e **Recarregar**.
 - Em **Todas as TVs**: pausar, retomar, recarregar e o tempo de rotação (de 10 segundos a 10 minutos).
 - A caixa **3 TVs** mostra o cartão da TV do centro. A escolha fica guardada no navegador.
